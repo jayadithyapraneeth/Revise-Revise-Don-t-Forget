@@ -1,6 +1,8 @@
 package com.reviserevise.enhanced.data.repository
 
 import androidx.room.withTransaction
+import com.reviserevise.enhanced.data.backup.BackupTopicRecord
+import com.reviserevise.enhanced.data.backup.RestoreSummary
 import com.reviserevise.enhanced.data.local.DailyStatsEntity
 import com.reviserevise.enhanced.data.local.DeletedTopicEntity
 import com.reviserevise.enhanced.data.local.EnhancedRevisionDatabase
@@ -117,9 +119,15 @@ class TopicRepository(
         return SaveTopicResult.Success(topicId)
     }
 
-    suspend fun deleteTopicWithUndoSnapshot(topicId: String) {
+    /**
+     * Moves topic text into deleted_topics for recovery and deletes the active record.
+     * Returns attached image file paths so the caller can remove them from disk safely.
+     */
+    suspend fun deleteTopicWithUndoSnapshot(topicId: String): List<String> {
+        var orphanedPaths: List<String> = emptyList()
         database.withTransaction {
             val existing = topicDao.getByIdWithSchedule(topicId) ?: return@withTransaction
+            orphanedPaths = existing.images.map { it.filePath }
             topicDao.insertDeleted(
                 DeletedTopicEntity(
                     id = existing.topic.id,
@@ -131,6 +139,53 @@ class TopicRepository(
             )
             topicDao.deleteById(topicId)
         }
+        return orphanedPaths
+    }
+
+    /**
+     * Restores validated backup records inside one transaction, skipping duplicate titles
+     * so existing local notes are never silently overwritten.
+     */
+    suspend fun restoreFromBackup(
+        records: List<BackupTopicRecord>,
+        today: LocalDate = LocalDate.now()
+    ): RestoreSummary {
+        var restored = 0
+        var skipped = 0
+        database.withTransaction {
+            for (record in records) {
+                if (topicDao.findByTitle(record.title) != null) {
+                    skipped++
+                    continue
+                }
+                val idToUse = if (topicDao.getByIdWithSchedule(record.id) != null) {
+                    UUID.randomUUID().toString()
+                } else {
+                    record.id
+                }
+                topicDao.insert(
+                    TopicEntity(
+                        id = idToUse,
+                        title = record.title,
+                        bulletPoints = record.bulletPoints,
+                        createdDate = record.createdDate.toString(),
+                        summaryText = record.summaryText,
+                        assignments = record.assignments,
+                        pendingTasks = record.pendingTasks,
+                        subjects = record.subjects,
+                        summaryStatus = if (record.summaryText != null) SummaryStatus.READY.name else SummaryStatus.NONE.name,
+                        summaryUpdatedDate = if (record.summaryText != null) today.toString() else null,
+                        contentHash = computeHash(record.title, record.bulletPoints)
+                    )
+                )
+                scheduleDao.upsert(
+                    record.schedule.copy(topicId = idToUse).toEntity()
+                )
+                restored++
+            }
+        }
+        refreshOverdueStatuses(today)
+        return RestoreSummary(restoredCount = restored, skippedDuplicateCount = skipped)
     }
 
     /**

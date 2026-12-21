@@ -1,15 +1,41 @@
 package com.reviserevise.enhanced.data.backup
 
+import com.reviserevise.enhanced.domain.model.RevisionSchedule
+import com.reviserevise.enhanced.domain.model.RevisionStatus
 import com.reviserevise.enhanced.domain.model.TopicWithSchedule
 import org.json.JSONArray
 import org.json.JSONObject
+import java.time.LocalDate
+import java.util.UUID
+
+data class BackupTopicRecord(
+    val id: String,
+    val title: String,
+    val bulletPoints: String,
+    val createdDate: LocalDate,
+    val summaryText: String?,
+    val assignments: String?,
+    val pendingTasks: String?,
+    val subjects: String?,
+    val schedule: RevisionSchedule
+)
+
+sealed class ParseBackupResult {
+    data class Success(val exportedAt: String, val records: List<BackupTopicRecord>) : ParseBackupResult()
+    data class Error(val message: String) : ParseBackupResult()
+}
+
+data class RestoreSummary(
+    val restoredCount: Int,
+    val skippedDuplicateCount: Int
+)
 
 /**
- * Local-first JSON backup serializer (no cloud account or external server needed).
- * Stage 3 will wire this directly to Android's Storage Access Framework (CreateDocument / OpenDocument).
+ * Local-first JSON backup serializer & validator (no cloud account or external server needed).
+ * Preserves all topics, notes, AI summaries, and exact Day 1 / 3 / 7 / 14 schedule dates/statuses.
  */
 object LocalBackupManager {
-    private const val BACKUP_FORMAT_VERSION = 1
+    const val BACKUP_FORMAT_VERSION = 1
 
     fun serializeToJson(topics: List<TopicWithSchedule>, exportedAtIsoDate: String): String {
         val root = JSONObject()
@@ -41,5 +67,74 @@ object LocalBackupManager {
         }
         root.put("topics", items)
         return root.toString(2)
+    }
+
+    fun parseFromJson(json: String): ParseBackupResult {
+        return try {
+            val root = JSONObject(json)
+            val version = root.optInt("formatVersion", -1)
+            if (version != BACKUP_FORMAT_VERSION) {
+                return ParseBackupResult.Error(
+                    "Unsupported backup version ($version). Expected version $BACKUP_FORMAT_VERSION."
+                )
+            }
+            val exportedAt = root.optString("exportedAt", "")
+            val items = root.optJSONArray("topics")
+                ?: return ParseBackupResult.Error("Backup file is missing the 'topics' array.")
+
+            val records = mutableListOf<BackupTopicRecord>()
+            for (i in 0 until items.length()) {
+                val obj = items.optJSONObject(i)
+                    ?: return ParseBackupResult.Error("Invalid entry at index $i.")
+
+                val title = obj.optString("title", "").trim()
+                val bulletPoints = obj.optString("bulletPoints", "").trim()
+                if (title.isEmpty() || bulletPoints.isEmpty()) {
+                    return ParseBackupResult.Error("Topic at index $i is missing a title or notes.")
+                }
+
+                val id = obj.optString("id", "").trim().ifEmpty { UUID.randomUUID().toString() }
+                val createdDate = LocalDate.parse(obj.getString("createdDate"))
+                val schedObj = obj.optJSONObject("schedule")
+                    ?: return ParseBackupResult.Error("Topic '$title' is missing its schedule object.")
+
+                val schedule = RevisionSchedule(
+                    topicId = id,
+                    dateAdded = LocalDate.parse(schedObj.getString("dateAdded")),
+                    firstDate = LocalDate.parse(schedObj.getString("firstDate")),
+                    firstStatus = parseStatus(schedObj.optString("firstStatus", "SCHEDULED")),
+                    secondDate = LocalDate.parse(schedObj.getString("secondDate")),
+                    secondStatus = parseStatus(schedObj.optString("secondStatus", "SCHEDULED")),
+                    thirdDate = LocalDate.parse(schedObj.getString("thirdDate")),
+                    thirdStatus = parseStatus(schedObj.optString("thirdStatus", "SCHEDULED"))
+                )
+
+                records.add(
+                    BackupTopicRecord(
+                        id = id,
+                        title = title,
+                        bulletPoints = bulletPoints,
+                        createdDate = createdDate,
+                        summaryText = obj.optNullableString("summaryText"),
+                        assignments = obj.optNullableString("assignments"),
+                        pendingTasks = obj.optNullableString("pendingTasks"),
+                        subjects = obj.optNullableString("subjects"),
+                        schedule = schedule
+                    )
+                )
+            }
+            ParseBackupResult.Success(exportedAt = exportedAt, records = records)
+        } catch (e: Exception) {
+            ParseBackupResult.Error("Could not read backup file: ${e.message ?: "invalid JSON"}")
+        }
+    }
+
+    private fun parseStatus(raw: String): RevisionStatus {
+        return runCatching { RevisionStatus.valueOf(raw) }.getOrDefault(RevisionStatus.SCHEDULED)
+    }
+
+    private fun JSONObject.optNullableString(key: String): String? {
+        if (!has(key) || isNull(key)) return null
+        return optString(key, "").takeIf { it.isNotEmpty() }
     }
 }

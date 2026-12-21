@@ -11,13 +11,18 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.reviserevise.enhanced.MindReminderApp
+import com.reviserevise.enhanced.data.backup.LocalBackupManager
+import com.reviserevise.enhanced.data.backup.ParseBackupResult
+import com.reviserevise.enhanced.data.repository.SaveTopicResult
 import com.reviserevise.enhanced.ui.screens.DashboardScreen
 import com.reviserevise.enhanced.ui.screens.EditTopicScreen
 import com.reviserevise.enhanced.ui.screens.ManageTopicsScreen
 import com.reviserevise.enhanced.ui.screens.ReadTopicScreen
 import com.reviserevise.enhanced.ui.screens.SettingsScreen
 import com.reviserevise.enhanced.widget.RevisionWidgetProvider
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.time.LocalDate
 
 private object Routes {
@@ -46,10 +51,13 @@ fun AppNavHost(app: MindReminderApp) {
             DashboardScreen(
                 topics = allTopics,
                 today = today,
-                onAddTopic = { title, bullets, onResult ->
+                imageStore = app.imageStore,
+                onAddTopic = { title, bullets, imagePaths, onResult ->
                     scope.launch {
-                        val res = app.repository.createTopic(title, bullets, today)
-                        RevisionWidgetProvider.refreshAll(app)
+                        val res = app.repository.createTopic(title, bullets, today, imagePaths)
+                        if (res is SaveTopicResult.Success) {
+                            RevisionWidgetProvider.refreshAll(app)
+                        }
                         onResult(res)
                     }
                 },
@@ -83,6 +91,7 @@ fun AppNavHost(app: MindReminderApp) {
             ReadTopicScreen(
                 item = item,
                 today = today,
+                imageStore = app.imageStore,
                 aiCoordinator = app.aiCoordinator,
                 aiMode = app.getAiExecutionMode(),
                 onBack = { navController.popBackStack() },
@@ -104,17 +113,22 @@ fun AppNavHost(app: MindReminderApp) {
             val item = allTopics.firstOrNull { it.topic.id == topicId }
             EditTopicScreen(
                 item = item,
+                imageStore = app.imageStore,
                 onBack = { navController.popBackStack() },
-                onSave = { title, bullets, onResult ->
+                onSave = { title, bullets, updatedPaths, removedPaths, onResult ->
                     scope.launch {
-                        val res = app.repository.updateTopic(topicId, title, bullets)
-                        RevisionWidgetProvider.refreshAll(app)
+                        val res = app.repository.updateTopic(topicId, title, bullets, updatedPaths)
+                        if (res is SaveTopicResult.Success) {
+                            app.imageStore.deleteFiles(removedPaths)
+                            RevisionWidgetProvider.refreshAll(app)
+                        }
                         onResult(res)
                     }
                 },
                 onDelete = {
                     scope.launch {
-                        app.repository.deleteTopicWithUndoSnapshot(topicId)
+                        val orphaned = app.repository.deleteTopicWithUndoSnapshot(topicId)
+                        app.imageStore.deleteFiles(orphaned)
                         RevisionWidgetProvider.refreshAll(app)
                         navController.popBackStack(Routes.DASHBOARD, inclusive = false)
                     }
@@ -130,6 +144,22 @@ fun AppNavHost(app: MindReminderApp) {
                 onSaveSettings = { mode, endpoint ->
                     app.setAiExecutionMode(mode)
                     app.setOptionalCloudEndpoint(endpoint)
+                },
+                onBuildBackupJson = {
+                    withContext(Dispatchers.IO) {
+                        val topics = app.repository.getAllTopics()
+                        LocalBackupManager.serializeToJson(topics, today.toString()) to topics.size
+                    }
+                },
+                onRestoreBackupJson = { json ->
+                    when (val parsed = LocalBackupManager.parseFromJson(json)) {
+                        is ParseBackupResult.Error -> parsed.message
+                        is ParseBackupResult.Success -> {
+                            val summary = app.repository.restoreFromBackup(parsed.records, today)
+                            RevisionWidgetProvider.refreshAll(app)
+                            "Restored ${summary.restoredCount} topic(s), skipped ${summary.skippedDuplicateCount} duplicate(s)."
+                        }
+                    }
                 }
             )
         }

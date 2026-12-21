@@ -1,5 +1,8 @@
 package com.reviserevise.enhanced.ui.screens
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -13,9 +16,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.AddPhotoAlternate
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
@@ -28,6 +34,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -46,8 +53,10 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.reviserevise.enhanced.data.media.TopicImageStore
 import com.reviserevise.enhanced.data.repository.SaveTopicResult
 import com.reviserevise.enhanced.domain.ai.AiInferenceCoordinator
 import com.reviserevise.enhanced.domain.ai.AiInferenceOutcome
@@ -55,7 +64,11 @@ import com.reviserevise.enhanced.domain.model.AiExecutionMode
 import com.reviserevise.enhanced.domain.model.TopicRevisionBadge
 import com.reviserevise.enhanced.domain.model.TopicWithSchedule
 import com.reviserevise.enhanced.domain.schedule.RevisionScheduleCalculator
+import com.reviserevise.enhanced.ui.components.FullScreenImageViewerDialog
+import com.reviserevise.enhanced.ui.components.TopicImageStrip
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 
@@ -66,7 +79,8 @@ private val displayDateFmt = DateTimeFormatter.ofPattern("dd MMM yyyy")
 fun DashboardScreen(
     topics: List<TopicWithSchedule>,
     today: LocalDate,
-    onAddTopic: (String, String, (SaveTopicResult) -> Unit) -> Unit,
+    imageStore: TopicImageStore,
+    onAddTopic: (String, String, List<String>, (SaveTopicResult) -> Unit) -> Unit,
     onCompleteTopic: (String) -> Unit,
     onOpenTopic: (String) -> Unit,
     onOpenManage: () -> Unit,
@@ -180,9 +194,10 @@ fun DashboardScreen(
 
     if (showAddDialog) {
         AddTopicDialog(
+            imageStore = imageStore,
             onDismiss = { showAddDialog = false },
-            onSave = { title, bullets, setError ->
-                onAddTopic(title, bullets) { result ->
+            onSave = { title, bullets, imagePaths, setError ->
+                onAddTopic(title, bullets, imagePaths) { result ->
                     when (result) {
                         is SaveTopicResult.Success -> showAddDialog = false
                         SaveTopicResult.EmptyFields -> setError("Title and notes are required.")
@@ -204,18 +219,40 @@ private fun StatBlock(label: String, value: Int) {
 
 @Composable
 private fun AddTopicDialog(
+    imageStore: TopicImageStore,
     onDismiss: () -> Unit,
-    onSave: (String, String, (String) -> Unit) -> Unit
+    onSave: (String, String, List<String>, (String) -> Unit) -> Unit
 ) {
+    val scope = rememberCoroutineScope()
     var title by remember { mutableStateOf("") }
     var bullets by remember { mutableStateOf("") }
+    var imagePaths by remember { mutableStateOf<List<String>>(emptyList()) }
+    var viewerIndex by remember { mutableStateOf<Int?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
 
+    val imagePicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.PickVisualMedia()
+    ) { uri ->
+        if (uri != null) {
+            scope.launch {
+                val savedPath = imageStore.importFromUri(uri)
+                if (savedPath != null) imagePaths = imagePaths + savedPath
+                else error = "Could not attach image."
+            }
+        }
+    }
+
     AlertDialog(
-        onDismissRequest = onDismiss,
+        onDismissRequest = {
+            if (imagePaths.isNotEmpty()) scope.launch { imageStore.deleteFiles(imagePaths) }
+            onDismiss()
+        },
         title = { Text("Add New Topic") },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
                 OutlinedTextField(
                     value = title,
                     onValueChange = { title = it; error = null },
@@ -230,20 +267,53 @@ private fun AddTopicDialog(
                     minLines = 4,
                     modifier = Modifier.fillMaxWidth()
                 )
+                OutlinedButton(
+                    onClick = {
+                        imagePicker.launch(
+                            PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                        )
+                    }
+                ) {
+                    Icon(Icons.Default.AddPhotoAlternate, contentDescription = null, modifier = Modifier.padding(end = 6.dp))
+                    Text("Attach Image")
+                }
+                TopicImageStrip(
+                    imagePaths = imagePaths,
+                    imageStore = imageStore,
+                    onImageClick = { viewerIndex = it },
+                    onRemoveClick = { index ->
+                        val removed = imagePaths[index]
+                        imagePaths = imagePaths.filterIndexed { i, _ -> i != index }
+                        scope.launch { imageStore.deleteFiles(listOf(removed)) }
+                    }
+                )
                 if (error != null) {
                     Text(error.orEmpty(), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.labelSmall)
                 }
             }
         },
         confirmButton = {
-            Button(onClick = { onSave(title, bullets) { error = it } }) {
+            Button(onClick = { onSave(title, bullets, imagePaths) { error = it } }) {
                 Text("Save")
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Cancel") }
+            TextButton(onClick = {
+                if (imagePaths.isNotEmpty()) scope.launch { imageStore.deleteFiles(imagePaths) }
+                onDismiss()
+            }) { Text("Cancel") }
         }
     )
+
+    viewerIndex?.let { index ->
+        FullScreenImageViewerDialog(
+            imagePaths = imagePaths,
+            initialIndex = index,
+            imageStore = imageStore,
+            title = title,
+            onDismiss = { viewerIndex = null }
+        )
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -321,8 +391,9 @@ fun ManageTopicsScreen(
                     ) {
                         Column(modifier = Modifier.padding(14.dp)) {
                             Text(item.topic.title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                            val imgSuffix = if (item.imagePaths.isNotEmpty()) " • ${item.imagePaths.size} image(s)" else ""
                             Text(
-                                "${RevisionScheduleCalculator.badgeLabel(badge)} • Added ${item.topic.createdDate.format(displayDateFmt)}",
+                                "${RevisionScheduleCalculator.badgeLabel(badge)} • Added ${item.topic.createdDate.format(displayDateFmt)}$imgSuffix",
                                 style = MaterialTheme.typography.labelSmall
                             )
                         }
@@ -338,6 +409,7 @@ fun ManageTopicsScreen(
 fun ReadTopicScreen(
     item: TopicWithSchedule?,
     today: LocalDate,
+    imageStore: TopicImageStore,
     aiCoordinator: AiInferenceCoordinator,
     aiMode: AiExecutionMode,
     onBack: () -> Unit,
@@ -346,6 +418,7 @@ fun ReadTopicScreen(
 ) {
     val scope = rememberCoroutineScope()
     var aiMessage by remember { mutableStateOf<String?>(null) }
+    var viewerIndex by remember { mutableStateOf<Int?>(null) }
 
     Scaffold(
         topBar = {
@@ -399,6 +472,18 @@ fun ReadTopicScreen(
                     }
                 }
             }
+            if (item.imagePaths.isNotEmpty()) {
+                item {
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text("Attached Images (tap to zoom)", style = MaterialTheme.typography.labelLarge)
+                        TopicImageStrip(
+                            imagePaths = item.imagePaths,
+                            imageStore = imageStore,
+                            onImageClick = { viewerIndex = it }
+                        )
+                    }
+                }
+            }
             item {
                 Card(
                     modifier = Modifier.fillMaxWidth(),
@@ -444,30 +529,69 @@ fun ReadTopicScreen(
             }
         }
     }
+
+    if (item != null && viewerIndex != null) {
+        FullScreenImageViewerDialog(
+            imagePaths = item.imagePaths,
+            initialIndex = viewerIndex ?: 0,
+            imageStore = imageStore,
+            title = item.topic.title,
+            onDismiss = { viewerIndex = null }
+        )
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun EditTopicScreen(
     item: TopicWithSchedule?,
+    imageStore: TopicImageStore,
     onBack: () -> Unit,
-    onSave: (String, String, (SaveTopicResult) -> Unit) -> Unit,
+    onSave: (String, String, List<String>, List<String>, (SaveTopicResult) -> Unit) -> Unit,
     onDelete: () -> Unit
 ) {
     if (item == null) {
         onBack()
         return
     }
+    val scope = rememberCoroutineScope()
     var title by remember(item.topic.id) { mutableStateOf(item.topic.title) }
     var bullets by remember(item.topic.id) { mutableStateOf(item.topic.bulletPoints) }
+    var imagePaths by remember(item.topic.id) { mutableStateOf(item.imagePaths) }
+    var removedExistingPaths by remember(item.topic.id) { mutableStateOf<List<String>>(emptyList()) }
+    var newlyAddedPaths by remember(item.topic.id) { mutableStateOf<List<String>>(emptyList()) }
+    var viewerIndex by remember { mutableStateOf<Int?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
+
+    val imagePicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.PickVisualMedia()
+    ) { uri ->
+        if (uri != null) {
+            scope.launch {
+                val savedPath = imageStore.importFromUri(uri)
+                if (savedPath != null) {
+                    imagePaths = imagePaths + savedPath
+                    newlyAddedPaths = newlyAddedPaths + savedPath
+                } else {
+                    error = "Could not attach image."
+                }
+            }
+        }
+    }
+
+    val cancelWithCleanup: () -> Unit = {
+        if (newlyAddedPaths.isNotEmpty()) {
+            scope.launch { imageStore.deleteFiles(newlyAddedPaths) }
+        }
+        onBack()
+    }
 
     Scaffold(
         topBar = {
             TopAppBar(
                 title = { Text("Edit Topic") },
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
+                    IconButton(onClick = cancelWithCleanup) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
                     }
                 },
@@ -483,6 +607,7 @@ fun EditTopicScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
+                .verticalScroll(rememberScrollState())
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
@@ -500,11 +625,36 @@ fun EditTopicScreen(
                 minLines = 6,
                 modifier = Modifier.fillMaxWidth()
             )
+            OutlinedButton(
+                onClick = {
+                    imagePicker.launch(
+                        PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                    )
+                }
+            ) {
+                Icon(Icons.Default.AddPhotoAlternate, contentDescription = null, modifier = Modifier.padding(end = 6.dp))
+                Text("Add Image")
+            }
+            TopicImageStrip(
+                imagePaths = imagePaths,
+                imageStore = imageStore,
+                onImageClick = { viewerIndex = it },
+                onRemoveClick = { index ->
+                    val removed = imagePaths[index]
+                    imagePaths = imagePaths.filterIndexed { i, _ -> i != index }
+                    if (removed in newlyAddedPaths) {
+                        newlyAddedPaths = newlyAddedPaths - removed
+                        scope.launch { imageStore.deleteFiles(listOf(removed)) }
+                    } else {
+                        removedExistingPaths = removedExistingPaths + removed
+                    }
+                }
+            )
             if (error != null) {
                 Text(error.orEmpty(), color = MaterialTheme.colorScheme.error)
             }
             Button(onClick = {
-                onSave(title, bullets) { res ->
+                onSave(title, bullets, imagePaths, removedExistingPaths) { res ->
                     when (res) {
                         is SaveTopicResult.Success -> onBack()
                         SaveTopicResult.EmptyFields -> error = "Title and notes are required."
@@ -516,6 +666,16 @@ fun EditTopicScreen(
             }
         }
     }
+
+    viewerIndex?.let { index ->
+        FullScreenImageViewerDialog(
+            imagePaths = imagePaths,
+            initialIndex = index,
+            imageStore = imageStore,
+            title = title,
+            onDismiss = { viewerIndex = null }
+        )
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -524,11 +684,54 @@ fun SettingsScreen(
     currentMode: AiExecutionMode,
     currentEndpoint: String,
     onBack: () -> Unit,
-    onSaveSettings: (AiExecutionMode, String) -> Unit
+    onSaveSettings: (AiExecutionMode, String) -> Unit,
+    onBuildBackupJson: suspend () -> Pair<String, Int>,
+    onRestoreBackupJson: suspend (String) -> String
 ) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     var mode by remember { mutableStateOf(currentMode) }
     var endpoint by remember { mutableStateOf(currentEndpoint) }
     var savedNotice by remember { mutableStateOf(false) }
+    var backupStatus by remember { mutableStateOf<String?>(null) }
+
+    val exportLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("application/json")
+    ) { uri ->
+        if (uri != null) {
+            scope.launch {
+                val message = runCatching {
+                    val (json, count) = onBuildBackupJson()
+                    withContext(Dispatchers.IO) {
+                        context.contentResolver.openOutputStream(uri)?.use { out ->
+                            out.write(json.toByteArray(Charsets.UTF_8))
+                            out.flush()
+                        } ?: error("Unable to open destination file.")
+                    }
+                    "Exported $count topic(s) to local JSON backup."
+                }.getOrElse { "Export failed: ${it.message ?: "unknown error"}" }
+                backupStatus = message
+            }
+        }
+    }
+
+    val importLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) {
+            scope.launch {
+                val message = runCatching {
+                    val json = withContext(Dispatchers.IO) {
+                        context.contentResolver.openInputStream(uri)?.use { input ->
+                            input.bufferedReader(Charsets.UTF_8).readText()
+                        } ?: error("Unable to open selected file.")
+                    }
+                    onRestoreBackupJson(json)
+                }.getOrElse { "Restore failed: ${it.message ?: "unknown error"}" }
+                backupStatus = message
+            }
+        }
+    }
 
     Scaffold(
         topBar = {
@@ -546,6 +749,7 @@ fun SettingsScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
+                .verticalScroll(rememberScrollState())
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
@@ -575,6 +779,29 @@ fun SettingsScreen(
             }
             if (savedNotice) {
                 Text("Settings saved locally.", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+            }
+
+            HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
+
+            Text("Local Backup & Restore", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+            Text(
+                "Exports topics, notes, AI summaries, and exact Day 1 / 3 / 7 / 14 schedules as JSON using Android's file picker. Images stay stored safely on-device.",
+                style = MaterialTheme.typography.bodySmall
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(onClick = {
+                    exportLauncher.launch("revise-revise-backup-${LocalDate.now()}.json")
+                }) {
+                    Text("Export Backup")
+                }
+                OutlinedButton(onClick = {
+                    importLauncher.launch(arrayOf("application/json", "text/plain"))
+                }) {
+                    Text("Restore Backup")
+                }
+            }
+            if (backupStatus != null) {
+                Text(backupStatus.orEmpty(), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
             }
         }
     }

@@ -21,4 +21,13 @@
 - Added Compose UI foundation for Dashboard, Read Topic, Edit Topic, Manage Topics (with live search & filter), and Settings (reminder hour, AI mode, optional server endpoint, local backup info).
 - Added `DailyRevisionWorker`, single-channel `NotificationHelper`, and fixed `RevisionWidgetProvider`.
 
-*(Note: Android Gradle compilation and JUnit execution must be run locally in Android Studio / CI, as this environment does not include the Android SDK or JDK.)*
+### Stage 3 — File-Based Image Pipeline, SAF Backup/Restore & DB Integrity Tests (`enhanced/`)
+- Added `TopicImageStore` (downsampling to max 1600px, EXIF rotation via `androidx.exifinterface`, atomic temp-file writes, path-traversal-safe deletion inside `filesDir/topic_images/`).
+- Added pure Compose `TopicImageStrip` and full-screen pinch-to-zoom `FullScreenImageViewerDialog` (eliminating `TransactionTooLargeException` risks).
+- Wired `PickVisualMedia` image attachment/removal/orphan cleanup across Add, Read, Edit, and Delete flows.
+- Added adaptive launcher vector icon (`ic_launcher.xml`) and scrollable Edit/Settings/Add dialog layouts.
+- Extended `LocalBackupManager` with strict JSON parsing & validation and wired SAF `CreateDocument` / `OpenDocument` Export & Restore in `SettingsScreen`.
+- Added `TopicRepository.restoreFromBackup(...)` (transactional, skips duplicate titles without overwriting existing notes) and orphaned image path return on delete.
+- Added `LocalBackupManagerTest.kt` (JVM JUnit, with `org.json:json` test dependency) and `DatabaseIntegrityTest.kt` (in-memory Room instrumented tests).
+
+*(Note: Android Gradle compilation, emulator execution, and JUnit/Room tests must be run locally in Android Studio / CI, as this environment does not include the Android SDK or JDK.)*

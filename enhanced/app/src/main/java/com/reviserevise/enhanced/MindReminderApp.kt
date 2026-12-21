@@ -5,6 +5,7 @@ import android.content.Context
 import com.reviserevise.enhanced.background.DailyRevisionWorker
 import com.reviserevise.enhanced.background.NotificationHelper
 import com.reviserevise.enhanced.data.local.EnhancedRevisionDatabase
+import com.reviserevise.enhanced.data.media.TopicImageStore
 import com.reviserevise.enhanced.data.repository.TopicRepository
 import com.reviserevise.enhanced.domain.ai.AiInferenceCoordinator
 import com.reviserevise.enhanced.domain.ai.LocalGgufAiProvider
@@ -20,6 +21,9 @@ class MindReminderApp : Application() {
     lateinit var repository: TopicRepository
         private set
 
+    lateinit var imageStore: TopicImageStore
+        private set
+
     lateinit var aiCoordinator: AiInferenceCoordinator
         private set
 
@@ -29,6 +33,7 @@ class MindReminderApp : Application() {
         super.onCreate()
         database = EnhancedRevisionDatabase.getInstance(this)
         repository = TopicRepository(database)
+        imageStore = TopicImageStore(this)
 
         val localProvider = LocalGgufAiProvider(modelExists = ::hasInstalledLocalModel)
         val cloudProvider = OptionalCloudAiProvider(serverEndpointProvider = ::getOptionalCloudEndpoint)

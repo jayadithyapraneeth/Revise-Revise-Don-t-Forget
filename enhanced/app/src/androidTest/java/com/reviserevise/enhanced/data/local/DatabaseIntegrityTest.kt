@@ -1,0 +1,137 @@
+package com.reviserevise.enhanced.data.local
+
+import android.content.Context
+import androidx.room.Room
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.reviserevise.enhanced.data.backup.BackupTopicRecord
+import com.reviserevise.enhanced.data.repository.SaveTopicResult
+import com.reviserevise.enhanced.data.repository.TopicRepository
+import com.reviserevise.enhanced.domain.model.RevisionStage
+import com.reviserevise.enhanced.domain.model.RevisionStatus
+import com.reviserevise.enhanced.domain.schedule.RevisionScheduleCalculator
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import java.time.LocalDate
+
+/**
+ * Instrumented Room integrity tests verifying the database guarantees fixed from the original MVP:
+ * - Enforced foreign key ON DELETE CASCADE
+ * - Friendly duplicate-title rejection
+ * - Soft-delete snapshot preservation + orphaned image path return
+ * - Multi-day overdue rollover persisted in SQLite
+ * - Backup restore skips duplicate titles without overwriting existing notes
+ */
+@RunWith(AndroidJUnit4::class)
+class DatabaseIntegrityTest {
+
+    private lateinit var db: EnhancedRevisionDatabase
+    private lateinit var repository: TopicRepository
+
+    @Before
+    fun setUp() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        db = Room.inMemoryDatabaseBuilder(context, EnhancedRevisionDatabase::class.java)
+            .allowMainThreadQueries()
+            .build()
+        repository = TopicRepository(db)
+    }
+
+    @After
+    fun tearDown() {
+        db.close()
+    }
+
+    @Test
+    fun deleteTopic_cascadesScheduleAndImagesButPreservesDeletedSnapshot() = runBlocking {
+        val created = repository.createTopic(
+            title = "Jetpack Compose",
+            bulletPoints = "Declarative UI toolkit",
+            studyDate = LocalDate.of(2026, 2, 1),
+            imagePaths = listOf("/data/local/topic_images/sample.jpg")
+        )
+        assertTrue(created is SaveTopicResult.Success)
+        val id = (created as SaveTopicResult.Success).topicId
+
+        val orphaned = repository.deleteTopicWithUndoSnapshot(id)
+        assertEquals(listOf("/data/local/topic_images/sample.jpg"), orphaned)
+        assertNull(db.scheduleDao().getByTopicId(id))
+
+        val deletedRows = db.topicDao().observeDeleted().first()
+        assertEquals(1, deletedRows.size)
+        assertEquals("Jetpack Compose", deletedRows.first().title)
+    }
+
+    @Test
+    fun createTopic_rejectsDuplicateTitleCaseInsensitively() = runBlocking {
+        val first = repository.createTopic("Graphs", "BFS and DFS")
+        val duplicate = repository.createTopic("graphs", "Shortest path")
+        assertTrue(first is SaveTopicResult.Success)
+        assertEquals(SaveTopicResult.DuplicateTitle, duplicate)
+    }
+
+    @Test
+    fun refreshOverdueStatuses_marksMultiDayMissedStagesOverdue() = runBlocking {
+        val studyDate = LocalDate.of(2026, 3, 1)
+        val id = (repository.createTopic("Networking", "TCP vs UDP", studyDate) as SaveTopicResult.Success).topicId
+
+        // Skip 10 days -> Day 3 (Mar 3) and Day 7 (Mar 7) must both become OVERDUE
+        val changed = repository.refreshOverdueStatuses(LocalDate.of(2026, 3, 11))
+        assertEquals(1, changed)
+
+        val loaded = repository.getTopic(id)!!
+        assertEquals(RevisionStatus.OVERDUE, loaded.schedule.firstStatus)
+        assertEquals(RevisionStatus.OVERDUE, loaded.schedule.secondStatus)
+        assertEquals(RevisionStatus.SCHEDULED, loaded.schedule.thirdStatus)
+
+        val completedStage = repository.completeNextRevision(id, LocalDate.of(2026, 3, 11))
+        assertEquals(RevisionStage.FIRST, completedStage)
+    }
+
+    @Test
+    fun restoreFromBackup_skipsDuplicatesAndPreservesSchedule() = runBlocking {
+        val studyDate = LocalDate.of(2026, 1, 8)
+        repository.createTopic("Existing Topic", "Keep this content", studyDate)
+
+        val records = listOf(
+            BackupTopicRecord(
+                id = "dup-id",
+                title = "Existing Topic",
+                bulletPoints = "Should not overwrite",
+                createdDate = studyDate,
+                summaryText = null,
+                assignments = null,
+                pendingTasks = null,
+                subjects = null,
+                schedule = RevisionScheduleCalculator.createInitialSchedule("dup-id", studyDate)
+            ),
+            BackupTopicRecord(
+                id = "new-id",
+                title = "Restored Topic",
+                bulletPoints = "Imported cleanly",
+                createdDate = studyDate,
+                summaryText = "Short summary",
+                assignments = null,
+                pendingTasks = null,
+                subjects = "CS",
+                schedule = RevisionScheduleCalculator.createInitialSchedule("new-id", studyDate)
+            )
+        )
+
+        val summary = repository.restoreFromBackup(records, today = LocalDate.of(2026, 1, 10))
+        assertEquals(1, summary.restoredCount)
+        assertEquals(1, summary.skippedDuplicateCount)
+
+        val restored = repository.getTopic("new-id")!!
+        assertEquals(LocalDate.of(2026, 1, 10), restored.schedule.firstDate)
+        assertEquals(LocalDate.of(2026, 1, 14), restored.schedule.secondDate)
+        assertEquals(LocalDate.of(2026, 1, 21), restored.schedule.thirdDate)
+    }
+}

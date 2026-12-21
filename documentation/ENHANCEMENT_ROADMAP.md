@@ -24,11 +24,13 @@
 - Portable Gradle configuration (no hardcoded Windows JDK path, no `USE_EXACT_ALARM`, no cleartext IP allowlist, no unused dependencies).
 - Core domain schedule engine (`RevisionScheduleCalculator`), AI provider abstraction (`AiInferenceProvider`), Room schema/DAOs, local repository, local backup contract, Compose screens, WorkManager reminder, widget foundation, and JUnit unit tests.
 
-### Stage 3 — Verified Build, Full Image Pipeline & Backup UI *(Next — requires local Android Studio / SDK)*
-- Generate Gradle wrapper (`gradlew`, `gradle-wrapper.jar`) and run initial Gradle sync + unit tests.
-- Implement file-based image picker with downsampling + Coil/PhotoView zoom viewer (eliminating Binder `Bitmap` crashes).
-- Wire real JSON/ZIP backup export & restore via Android Storage Access Framework (SAF).
-- Add Room schema migration tests (`MigrationTestHelper`).
+### Stage 3 — Full Image Pipeline, SAF Backup & Database Integrity Tests *(Implemented — ready to run in Android Studio)*
+- Added `TopicImageStore` storing downscaled (≤1600px), EXIF-rotated JPEGs inside app-private `filesDir/topic_images/` with atomic writes and path-safe deletion (no SQLite BLOBs).
+- Added pure Compose `TopicImageStrip` + full-screen pinch-to-zoom `FullScreenImageViewerDialog` (no Fragment `Bundle` `Bitmap` passing).
+- Added adaptive vector launcher icon (`ic_launcher.xml`).
+- Upgraded `LocalBackupManager` with strict JSON parsing/validation and wired Android SAF Export/Restore directly in `SettingsScreen` (local-first, zero cloud required).
+- Added `LocalBackupManagerTest` (JVM) and `DatabaseIntegrityTest` (Room in-memory instrumented tests).
+- Next on your machine: open `enhanced/` in Android Studio to let Gradle sync and generate `schemas/1.json`, run unit/instrumented tests, and launch on your emulator.
 
 ### Stage 4 — Complete Core UX & Revision History
 - Full Compose editing flows, schedule-date rescheduling, deleted-topic recovery UI (`DeletedTopicEntity`), revision history timeline, sorting/filtering by stage/status/date, and dynamic color/accessibility polish.
