@@ -1,0 +1,137 @@
+package com.reviserevise.enhanced.ui.navigation
+
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.navigation.NavType
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.rememberNavController
+import androidx.navigation.navArgument
+import com.reviserevise.enhanced.MindReminderApp
+import com.reviserevise.enhanced.ui.screens.DashboardScreen
+import com.reviserevise.enhanced.ui.screens.EditTopicScreen
+import com.reviserevise.enhanced.ui.screens.ManageTopicsScreen
+import com.reviserevise.enhanced.ui.screens.ReadTopicScreen
+import com.reviserevise.enhanced.ui.screens.SettingsScreen
+import com.reviserevise.enhanced.widget.RevisionWidgetProvider
+import kotlinx.coroutines.launch
+import java.time.LocalDate
+
+private object Routes {
+    const val DASHBOARD = "dashboard"
+    const val MANAGE = "manage"
+    const val SETTINGS = "settings"
+    const val READ = "read/{topicId}"
+    const val EDIT = "edit/{topicId}"
+    fun read(topicId: String) = "read/$topicId"
+    fun edit(topicId: String) = "edit/$topicId"
+}
+
+@Composable
+fun AppNavHost(app: MindReminderApp) {
+    val navController = rememberNavController()
+    val scope = rememberCoroutineScope()
+    val allTopics by app.repository.observeAllTopics().collectAsState(initial = emptyList())
+    val today = LocalDate.now()
+
+    LaunchedEffect(Unit) {
+        app.repository.refreshOverdueStatuses(today)
+    }
+
+    NavHost(navController = navController, startDestination = Routes.DASHBOARD) {
+        composable(Routes.DASHBOARD) {
+            DashboardScreen(
+                topics = allTopics,
+                today = today,
+                onAddTopic = { title, bullets, onResult ->
+                    scope.launch {
+                        val res = app.repository.createTopic(title, bullets, today)
+                        RevisionWidgetProvider.refreshAll(app)
+                        onResult(res)
+                    }
+                },
+                onCompleteTopic = { topicId ->
+                    scope.launch {
+                        app.repository.completeNextRevision(topicId, today)
+                        RevisionWidgetProvider.refreshAll(app)
+                    }
+                },
+                onOpenTopic = { topicId -> navController.navigate(Routes.read(topicId)) },
+                onOpenManage = { navController.navigate(Routes.MANAGE) },
+                onOpenSettings = { navController.navigate(Routes.SETTINGS) }
+            )
+        }
+
+        composable(Routes.MANAGE) {
+            ManageTopicsScreen(
+                topics = allTopics,
+                today = today,
+                onBack = { navController.popBackStack() },
+                onOpenTopic = { topicId -> navController.navigate(Routes.read(topicId)) }
+            )
+        }
+
+        composable(
+            route = Routes.READ,
+            arguments = listOf(navArgument("topicId") { type = NavType.StringType })
+        ) { entry ->
+            val topicId = entry.arguments?.getString("topicId").orEmpty()
+            val item = allTopics.firstOrNull { it.topic.id == topicId }
+            ReadTopicScreen(
+                item = item,
+                today = today,
+                aiCoordinator = app.aiCoordinator,
+                aiMode = app.getAiExecutionMode(),
+                onBack = { navController.popBackStack() },
+                onEdit = { navController.navigate(Routes.edit(topicId)) },
+                onComplete = {
+                    scope.launch {
+                        app.repository.completeNextRevision(topicId, today)
+                        RevisionWidgetProvider.refreshAll(app)
+                    }
+                }
+            )
+        }
+
+        composable(
+            route = Routes.EDIT,
+            arguments = listOf(navArgument("topicId") { type = NavType.StringType })
+        ) { entry ->
+            val topicId = entry.arguments?.getString("topicId").orEmpty()
+            val item = allTopics.firstOrNull { it.topic.id == topicId }
+            EditTopicScreen(
+                item = item,
+                onBack = { navController.popBackStack() },
+                onSave = { title, bullets, onResult ->
+                    scope.launch {
+                        val res = app.repository.updateTopic(topicId, title, bullets)
+                        RevisionWidgetProvider.refreshAll(app)
+                        onResult(res)
+                    }
+                },
+                onDelete = {
+                    scope.launch {
+                        app.repository.deleteTopicWithUndoSnapshot(topicId)
+                        RevisionWidgetProvider.refreshAll(app)
+                        navController.popBackStack(Routes.DASHBOARD, inclusive = false)
+                    }
+                }
+            )
+        }
+
+        composable(Routes.SETTINGS) {
+            SettingsScreen(
+                currentMode = app.getAiExecutionMode(),
+                currentEndpoint = app.getOptionalCloudEndpoint().orEmpty(),
+                onBack = { navController.popBackStack() },
+                onSaveSettings = { mode, endpoint ->
+                    app.setAiExecutionMode(mode)
+                    app.setOptionalCloudEndpoint(endpoint)
+                }
+            )
+        }
+    }
+}

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<full-backup-content>
+    <include domain="database" path="revise_enhanced.db" />
+    <include domain="sharedpref" path="revise_enhanced_prefs.xml" />
+    <exclude domain="file" path="models/" />
+</full-backup-content>

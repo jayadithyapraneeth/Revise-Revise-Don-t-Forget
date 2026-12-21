@@ -1,0 +1,2768 @@
+MindReminder ANDROID EXPORT SUMMARY
+
+Project root: C:\Users\Lenovo\AndroidStudioProjects\ReviseReviseDontForget
+Files exported: 56
+Source chunks: 2
+Excluded directories: .git, .gradle, .idea, build, .kotlin, captures, outputs, node_modules, NotebookLM_Export
+Excluded sensitive files: local.properties, google-services.json, gradle-wrapper.jar, keystore.properties
+
+All exported source files retain their original relative paths.
+
+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+MindReminder ANDROID PROJECT STRUCTURE
+Root: C:\Users\Lenovo\AndroidStudioProjects\ReviseReviseDontForget
+
+app
+gradle
+.gitignore
+build.gradle.kts
+gradle.properties
+local.properties
+README.md
+settings.gradle.kts
+app\src
+app\.gitignore
+app\build.gradle.kts
+app\google-services.json
+app\proguard-rules.pro
+app\src\androidTest
+app\src\main
+app\src\test
+app\src\androidTest\java
+app\src\androidTest\java\com
+app\src\androidTest\java\com\example
+app\src\androidTest\java\com\example\reviserevise_dontforget
+app\src\androidTest\java\com\example\reviserevise_dontforget\AppFunctionalityTest.java
+app\src\androidTest\java\com\example\reviserevise_dontforget\ExampleInstrumentedTest.java
+app\src\main\java
+app\src\main\res
+app\src\main\AndroidManifest.txt
+app\src\main\AndroidManifest.xml
+app\src\main\java\com
+app\src\main\java\com\example
+app\src\main\java\com\example\reviserevise_dontforget
+app\src\main\java\com\example\reviserevise_dontforget\AddAndRetrieveTopic.java
+app\src\main\java\com\example\reviserevise_dontforget\AlarmScheduler.java
+app\src\main\java\com\example\reviserevise_dontforget\AppWidgetProvider.java
+app\src\main\java\com\example\reviserevise_dontforget\BootReceiver.java
+app\src\main\java\com\example\reviserevise_dontforget\DailyUpdateReceiver.java
+app\src\main\java\com\example\reviserevise_dontforget\EditTopic.java
+app\src\main\java\com\example\reviserevise_dontforget\GgufService.java
+app\src\main\java\com\example\reviserevise_dontforget\ImageDialogHelper.java
+app\src\main\java\com\example\reviserevise_dontforget\MainActivity.java
+app\src\main\java\com\example\reviserevise_dontforget\MainActivity1.java
+app\src\main\java\com\example\reviserevise_dontforget\ManageTopics.java
+app\src\main\java\com\example\reviserevise_dontforget\ModelDownloader.java
+app\src\main\java\com\example\reviserevise_dontforget\NotificationHelper.java
+app\src\main\java\com\example\reviserevise_dontforget\ReadTopic.java
+app\src\main\java\com\example\reviserevise_dontforget\UpdateWorker.java
+app\src\main\res\drawable
+app\src\main\res\drawable-nodpi
+app\src\main\res\drawable-v21
+app\src\main\res\drawable-v24
+app\src\main\res\layout
+app\src\main\res\menu
+app\src\main\res\mipmap-anydpi-v26
+app\src\main\res\mipmap-hdpi
+app\src\main\res\mipmap-mdpi
+app\src\main\res\mipmap-xhdpi
+app\src\main\res\mipmap-xxhdpi
+app\src\main\res\mipmap-xxxhdpi
+app\src\main\res\navigation
+app\src\main\res\values
+app\src\main\res\values-land
+app\src\main\res\values-night
+app\src\main\res\values-night-v31
+app\src\main\res\values-v21
+app\src\main\res\values-v31
+app\src\main\res\values-w1240dp
+app\src\main\res\values-w600dp
+app\src\main\res\xml
+app\src\main\res\drawable\bg_revision_status.xml
+app\src\main\res\drawable\border.xml
+app\src\main\res\drawable\icons8_back_100.png
+app\src\main\res\drawable\ic_launcher_background.xml
+app\src\main\res\drawable\ic_launcher_foreground.xml
+app\src\main\res\drawable\ic_menu_camera.xml
+app\src\main\res\drawable\ic_menu_gallery.xml
+app\src\main\res\drawable\ic_menu_slideshow.xml
+app\src\main\res\drawable\rounded_handle.xml
+app\src\main\res\drawable\side_nav_bar.xml
+app\src\main\res\drawable\widget_rounded_bg.xml
+app\src\main\res\drawable\win_20250807_21_54_00_pro.jpg
+app\src\main\res\drawable-nodpi\example_appwidget_preview.png
+app\src\main\res\drawable-v21\app_widget_background.xml
+app\src\main\res\drawable-v21\app_widget_inner_view_background.xml
+app\src\main\res\drawable-v24\ic_launcher_foreground.xml
+app\src\main\res\layout\activity_edit_topic.xml
+app\src\main\res\layout\activity_main.xml
+app\src\main\res\layout\activity_read_topic.xml
+app\src\main\res\layout\card_ai_summary.xml
+app\src\main\res\layout\dialog_image_viewer.xml
+app\src\main\res\layout\fragment_image_slide.xml
+app\src\main\res\layout\homescreen.xml
+app\src\main\res\layout\item_image_thumbnail.xml
+app\src\main\res\layout\manage_topics.xml
+app\src\main\res\layout\new_app_widget.xml
+app\src\main\res\layout\revisiontopiclistcard.xml
+app\src\main\res\layout\topic.xml
+app\src\main\res\mipmap-anydpi-v26\ic_launcher.xml
+app\src\main\res\mipmap-anydpi-v26\ic_launcher_round.xml
+app\src\main\res\mipmap-hdpi\ic_launcher.webp
+app\src\main\res\mipmap-hdpi\ic_launcher_round.webp
+app\src\main\res\mipmap-mdpi\ic_launcher.webp
+app\src\main\res\mipmap-mdpi\ic_launcher_round.webp
+app\src\main\res\mipmap-xhdpi\ic_launcher.webp
+app\src\main\res\mipmap-xhdpi\ic_launcher_round.webp
+app\src\main\res\mipmap-xxhdpi\ic_launcher.webp
+app\src\main\res\mipmap-xxhdpi\ic_launcher_round.webp
+app\src\main\res\mipmap-xxxhdpi\ic_launcher.webp
+app\src\main\res\mipmap-xxxhdpi\ic_launcher_round.webp
+app\src\main\res\navigation\mobile_navigation.xml
+app\src\main\res\values\attrs.xml
+app\src\main\res\values\colors.xml
+app\src\main\res\values\dimens.xml
+app\src\main\res\values\ic_launcher_background.xml
+app\src\main\res\values\strings.xml
+app\src\main\res\values\styles.xml
+app\src\main\res\values\themes.xml
+app\src\main\res\values-land\dimens.xml
+app\src\main\res\values-night\themes.xml
+app\src\main\res\values-night-v31\themes.xml
+app\src\main\res\values-v21\styles.xml
+app\src\main\res\values-v31\styles.xml
+app\src\main\res\values-v31\themes.xml
+app\src\main\res\values-w1240dp\dimens.xml
+app\src\main\res\values-w600dp\dimens.xml
+app\src\main\res\xml\backup_rules.xml
+app\src\main\res\xml\data_extraction_rules.xml
+app\src\main\res\xml\network_security_config.xml
+app\src\main\res\xml\new_app_widget_info.xml
+app\src\test\java
+app\src\test\java\com
+app\src\test\java\com\example
+app\src\test\java\com\example\reviserevise_dontforget
+app\src\test\java\com\example\reviserevise_dontforget\ExampleUnitTest.java
+gradle\wrapper
+gradle\libs.versions.toml
+gradle\wrapper\gradle-wrapper.properties
+
+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+
+==================================================
+FILE: app\build.gradle.kts
+==================================================
+plugins {
+    alias(libs.plugins.android.application)
+    alias(libs.plugins.google.gms.google.services)
+}
+
+android {
+    namespace = "com.example.reviserevise_dontforget"
+    compileSdk = 36
+
+    defaultConfig {
+        applicationId = "com.example.reviserevise_dontforget"
+        minSdk = 26
+        targetSdk = 35 
+        versionCode = 1
+        versionName = "1.0"
+
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+    }
+
+    buildTypes {
+        release {
+            isMinifyEnabled = false
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro"
+            )
+        }
+    }
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_21
+        targetCompatibility = JavaVersion.VERSION_21
+    }
+    buildFeatures {
+        viewBinding = true
+        compose = false
+    }
+}
+
+dependencies {
+    implementation("androidx.work:work-runtime:2.9.0")
+    implementation(libs.appcompat)
+    implementation(libs.firebase.crashlytics.buildtools)
+    implementation(libs.material)
+    implementation(libs.activity)
+    implementation(libs.constraintlayout)
+    implementation(libs.lifecycle.runtime)
+    implementation(libs.lifecycle.livedata)
+    implementation(libs.lifecycle.viewmodel)
+    implementation(libs.coordinatorlayout)
+    implementation(libs.cardview)
+    implementation(libs.navigation.fragment)
+    implementation(libs.navigation.ui)
+    implementation(libs.firebase.database)
+    implementation(libs.viewpager2)
+    implementation(libs.glide)
+    implementation(libs.photoview)
+    implementation(libs.gson)
+    implementation(libs.okhttp)
+    implementation("io.github.ljcamargo:llamacpp-kotlin:0.4.0")
+    implementation("androidx.localbroadcastmanager:localbroadcastmanager:1.1.0")
+    
+    testImplementation(libs.junit)
+    androidTestImplementation(libs.ext.junit)
+    androidTestImplementation(libs.espresso.core)
+}
+
+
+
+==================================================
+FILE: app\proguard-rules.pro
+==================================================
+# Add project specific ProGuard rules here.
+# You can control the set of applied configuration files using the
+# proguardFiles setting in build.gradle.
+#
+# For more details, see
+#   http://developer.android.com/guide/developing/tools/proguard.html
+
+# If your project uses WebView with JS, uncomment the following
+# and specify the fully qualified class name to the JavaScript interface
+# class:
+#-keepclassmembers class fqcn.of.javascript.interface.for.webview {
+#   public *;
+#}
+
+# Uncomment this to preserve the line number information for
+# debugging stack traces.
+#-keepattributes SourceFile,LineNumberTable
+
+# If you keep the line number information, uncomment this to
+# hide the original source file name.
+#-renamesourcefileattribute SourceFile
+
+
+==================================================
+FILE: app\src\main\AndroidManifest.xml
+==================================================
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    package="com.example.reviserevise_dontforget" >
+
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
+<!--    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />-->
+    <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
+
+    <application
+        android:allowBackup="true"
+        android:dataExtractionRules="@xml/data_extraction_rules"
+        android:fullBackupContent="@xml/backup_rules"
+        android:icon="@mipmap/ic_launcher"
+        android:label="@string/app_name"
+        android:networkSecurityConfig="@xml/network_security_config"
+        android:roundIcon="@mipmap/ic_launcher_round"
+        android:supportsRtl="true"
+        android:theme="@style/Theme.ReviseReviseDontForget" >
+
+        <activity
+            android:name=".MainActivity1"
+            android:exported="true"
+            android:label="@string/app_name"
+            android:theme="@style/Theme.ReviseReviseDontForget.NoActionBar" >
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <service
+            android:name="androidx.work.impl.foreground.SystemForegroundService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync" />
+
+        <receiver
+            android:name=".BootReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+            </intent-filter>
+        </receiver>
+
+        <receiver
+            android:name=".AppWidgetProvider"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="com.example.reviserevise.ACTION_READ" />
+                <action android:name="com.example.reviserevise.ACTION_NEXT" />
+                <action android:name="com.example.reviserevise.ACTION_PREVIOUS" />
+            </intent-filter>
+
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/new_app_widget_info" />
+        </receiver>
+        <receiver
+            android:name=".DailyUpdateReceiver"
+            android:enabled="true"
+            android:exported="false" >
+            <intent-filter>
+                <action android:name="com.example.reviserevise.ACTION_DAILY_UPDATE" />
+            </intent-filter>
+        </receiver>
+
+
+        <service
+            android:name=".GgufService"
+            android:enabled="true"
+            android:exported="false" />
+
+        <activity
+            android:name=".ReadTopic"
+            android:exported="false" />
+        <activity
+            android:name=".EditTopic"
+            android:exported="false" />
+        <activity
+            android:name=".ManageTopics"
+            android:exported="false" />
+    </application>
+
+</manifest>
+
+
+==================================================
+FILE: app\src\main\res\drawable\bg_revision_status.xml
+==================================================
+<?xml version="1.0" encoding="utf-8"?>
+<shape xmlns:android="http://schemas.android.com/apk/res/android">
+    <solid android:color="#607D8B"/>
+    <corners android:radius="12dp"/>
+</shape>
+
+
+==================================================
+FILE: app\src\main\res\drawable\border.xml
+==================================================
+<?xml version="1.0" encoding="utf-8"?>
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+  
+</selector>
+
+
+==================================================
+FILE: app\src\main\res\drawable\ic_launcher_background.xml
+==================================================
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path android:pathData="M0,0h108v108h-108z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:startX="0" android:startY="0"
+                android:endX="108" android:endY="108"
+                android:type="linear">
+                <item android:offset="0.0" android:color="#FF5C6BC0"/>
+                <item android:offset="1.0" android:color="#FF26A69A"/>
+            </gradient>
+        </aapt:attr>
+    </path>
+</vector>
+
+
+==================================================
+FILE: app\src\main\res\drawable\ic_launcher_foreground.xml
+==================================================
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- Mind ring (outer circle) -->
+    <path
+        android:pathData="M54,30 A24,24 0 1,1 53.99,30 Z"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="3.5"
+        android:fillColor="#00000000"
+        android:strokeLineCap="round"/>
+
+    <!-- Thought waves (top-left) -->
+    <path
+        android:pathData="M38,44 Q42,40 46,44"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="2"
+        android:fillColor="#00000000"
+        android:strokeLineCap="round"/>
+    <path
+        android:pathData="M36,50 Q40,46 44,50"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="2"
+        android:fillColor="#00000000"
+        android:strokeLineCap="round"/>
+
+    <!-- Checkmark (completed reminder) -->
+    <path
+        android:pathData="M44,58 L52,66 L70,48"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="4.5"
+        android:fillColor="#00000000"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"/>
+</vector>
+
+
+==================================================
+FILE: app\src\main\res\drawable\ic_menu_camera.xml
+==================================================
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+        android:width="24dp"
+        android:height="24dp"
+        android:viewportWidth="24.0"
+        android:viewportHeight="24.0">
+    <path
+        android:fillColor="#FF000000"
+        android:pathData="M12,12m-3.2,0a3.2,3.2 0,1 1,6.4 0a3.2,3.2 0,1 1,-6.4 0"/>
+    <path
+        android:fillColor="#FF000000"
+        android:pathData="M9,2L7.17,4H4c-1.1,0 -2,0.9 -2,2v12c0,1.1 0.9,2 2,2h16c1.1,0 2,-0.9 2,-2V6c0,-1.1 -0.9,-2 -2,-2h-3.17L15,2H9zm3,15c-2.76,0 -5,-2.24 -5,-5s2.24,-5 5,-5 5,2.24 5,5 -2.24,5 -5,5z"/>
+</vector>
+
+
+
+==================================================
+FILE: app\src\main\res\drawable\ic_menu_gallery.xml
+==================================================
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+        android:width="24dp"
+        android:height="24dp"
+        android:viewportWidth="24.0"
+        android:viewportHeight="24.0">
+    <path
+        android:fillColor="#FF000000"
+        android:pathData="M22,16V4c0,-1.1 -0.9,-2 -2,-2H8c-1.1,0 -2,0.9 -2,2v12c0,1.1 0.9,2 2,2h12c1.1,0 2,-0.9 2,-2zm-11,-4l2.03,2.71L16,11l4,5H8l3,-4zM2,6v14c0,1.1 0.9,2 2,2h14v-2H4V6H2z"/>
+</vector>
+
+
+
+==================================================
+FILE: app\src\main\res\drawable\ic_menu_slideshow.xml
+==================================================
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+        android:width="24dp"
+        android:height="24dp"
+        android:viewportWidth="24.0"
+        android:viewportHeight="24.0">
+    <path
+        android:fillColor="#FF000000"
+        android:pathData="M4,6H2v14c0,1.1 0.9,2 2,2h14v-2H4V6zm16,-4H8c-1.1,0 -2,0.9 -2,2v12c0,1.1 0.9,2 2,2h12c1.1,0 2,-0.9 2,-2V4c0,-1.1 -0.9,-2 -2,-2zm-8,12.5v-9l6,4.5 -6,4.5z"/>
+</vector>
+
+
+
+==================================================
+FILE: app\src\main\res\drawable\rounded_handle.xml
+==================================================
+<shape xmlns:android="http://schemas.android.com/apk/res/android">
+    <solid android:color="#CCCCCC"/>
+    <corners android:radius="2dp"/>
+</shape>
+
+
+==================================================
+FILE: app\src\main\res\drawable\side_nav_bar.xml
+==================================================
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="rectangle">
+    <gradient
+        android:angle="135"
+        android:centerColor="#009688"
+        android:endColor="#00695C"
+        android:startColor="#4DB6AC"
+        android:type="linear" />
+</shape>
+
+
+==================================================
+FILE: app\src\main\res\drawable\widget_rounded_bg.xml
+==================================================
+<?xml version="1.0" encoding="utf-8"?>
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="rectangle">
+    <solid android:color="#FFE6E6" />
+    <stroke android:width="1dp" android:color="#E0E0E0" />
+    <corners android:radius="20dp" />
+</shape>
+
+
+
+==================================================
+FILE: app\src\main\res\drawable-v21\app_widget_background.xml
+==================================================
+<?xml version="1.0" encoding="utf-8"?><!--
+Background for widgets to make the rounded corners based on the
+appWidgetRadius attribute value
+-->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="rectangle">
+
+    <corners android:radius="?attr/appWidgetRadius" />
+    <solid android:color="?android:attr/colorBackground" />
+</shape>
+
+
+==================================================
+FILE: app\src\main\res\drawable-v21\app_widget_inner_view_background.xml
+==================================================
+<?xml version="1.0" encoding="utf-8"?><!--
+Background for views inside widgets to make the rounded corners based on the
+appWidgetInnerRadius attribute value
+-->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"
+    android:shape="rectangle">
+
+    <corners android:radius="?attr/appWidgetInnerRadius" />
+    <solid android:color="?android:attr/colorAccent" />
+</shape>
+
+
+==================================================
+FILE: app\src\main\res\drawable-v24\ic_launcher_foreground.xml
+==================================================
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path android:pathData="M31,63.928c0,0 6.4,-11 12.1,-13.1c7.2,-2.6 26,-1.4 26,-1.4l38.1,38.1L107,108.928l-32,-1L31,63.928z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:endX="85.84757"
+                android:endY="92.4963"
+                android:startX="42.9492"
+                android:startY="49.59793"
+                android:type="linear">
+                <item
+                    android:color="#44000000"
+                    android:offset="0.0" />
+                <item
+                    android:color="#00000000"
+                    android:offset="1.0" />
+            </gradient>
+        </aapt:attr>
+    </path>
+    <path
+        android:fillColor="#FFFFFF"
+        android:fillType="nonZero"
+        android:pathData="M65.3,45.828l3.8,-6.6c0.2,-0.4 0.1,-0.9 -0.3,-1.1c-0.4,-0.2 -0.9,-0.1 -1.1,0.3l-3.9,6.7c-6.3,-2.8 -13.4,-2.8 -19.7,0l-3.9,-6.7c-0.2,-0.4 -0.7,-0.5 -1.1,-0.3C38.8,38.328 38.7,38.828 38.9,39.228l3.8,6.6C36.2,49.428 31.7,56.028 31,63.928h46C76.3,56.028 71.8,49.428 65.3,45.828zM43.4,57.328c-0.8,0 -1.5,-0.5 -1.8,-1.2c-0.3,-0.7 -0.1,-1.5 0.4,-2.1c0.5,-0.5 1.4,-0.7 2.1,-0.4c0.7,0.3 1.2,1 1.2,1.8C45.3,56.528 44.5,57.328 43.4,57.328L43.4,57.328zM64.6,57.328c-0.8,0 -1.5,-0.5 -1.8,-1.2s-0.1,-1.5 0.4,-2.1c0.5,-0.5 1.4,-0.7 2.1,-0.4c0.7,0.3 1.2,1 1.2,1.8C66.5,56.528 65.6,57.328 64.6,57.328L64.6,57.328z"
+        android:strokeWidth="1"
+        android:strokeColor="#00000000" />
+</vector>
+
+
+==================================================
+FILE: app\src\main\res\layout\activity_edit_topic.xml
+==================================================
+<?xml version="1.0" encoding="utf-8"?>
+<androidx.coordinatorlayout.widget.CoordinatorLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/editTopicRoot"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="?android:attr/windowBackground"
+    tools:context=".EditTopic">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:orientation="vertical">
+
+        <!-- Header -->
+        <LinearLayout
+            android:id="@+id/headerLayout"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:background="?attr/colorSurface"
+            android:elevation="4dp"
+            android:orientation="vertical"
+            android:paddingBottom="8dp"
+            android:paddingHorizontal="8dp"
+            android:paddingTop="32dp"> <!-- Initial padding, will be adjusted by insets -->
+
+            <TextView
+                android:id="@+id/uploadDateDisplay"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="end"
+                android:layout_marginEnd="16dp"
+                android:hint="Added Date"
+                android:textColor="?android:attr/textColorSecondary"
+                android:textSize="14sp" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:paddingHorizontal="8dp">
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/editContent"
+                    style="@style/Widget.Material3.Button.TonalButton"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginEnd="8dp"
+                    android:layout_weight="1"
+                    android:text="Edit Content"
+                    android:textAllCaps="false" />
+
+                <!-- NEW: Revision status badge -->
+                <TextView
+                    android:id="@+id/revisionStatusBadge"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginEnd="8dp"
+                    android:background="@drawable/bg_revision_status"
+                    android:paddingHorizontal="10dp"
+                    android:paddingVertical="4dp"
+                    android:text="â€”"
+                    android:textColor="#FFFFFF"
+                    android:textSize="12sp"
+                    android:textStyle="bold" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/deleteTopic"
+                    style="@style/Widget.Material3.Button.TextButton"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="Delete"
+                    android:textAllCaps="false"
+                    android:textColor="@color/design_default_color_error" />
+
+            </LinearLayout>
+        </LinearLayout>
+
+        <!-- Main Content (Edit Form) -->
+        <androidx.core.widget.NestedScrollView
+            android:id="@+id/contentScroll"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:fillViewport="true">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:paddingBottom="100dp"> <!-- Space for the bottom sheet peek -->
+
+                <com.google.android.material.card.MaterialCardView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginHorizontal="16dp"
+                    android:layout_marginTop="8dp"
+                    app:cardCornerRadius="12dp"
+                    app:cardElevation="2dp">
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="vertical"
+                        android:padding="16dp">
+
+                        <ImageView
+                            android:id="@+id/topicImage"
+                            android:layout_width="match_parent"
+                            android:layout_height="200dp"
+                            android:layout_marginBottom="16dp"
+                            android:scaleType="centerCrop"
+                            android:visibility="gone"
+                            tools:visibility="visible"
+                            tools:src="@android:drawable/ic_menu_gallery" />
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="Title"
+                            android:textStyle="bold"
+                            android:textColor="?android:attr/textColorPrimary" />
+
+                        <com.google.android.material.textfield.TextInputLayout
+                            style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="4dp">
+
+                            <com.google.android.material.textfield.TextInputEditText
+                                android:id="@+id/titleEdit"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:hint="Title"
+                                android:inputType="textCapSentences"
+                                android:textColor="?android:attr/textColorPrimary" />
+                        </com.google.android.material.textfield.TextInputLayout>
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="16dp"
+                            android:text="Content"
+                            android:textStyle="bold"
+                            android:textColor="?android:attr/textColorPrimary" />
+
+                        <com.google.android.material.textfield.TextInputLayout
+                            style="@style/Widget.Material3.TextInputLayout.OutlinedBox"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="4dp">
+
+                            <com.google.android.material.textfield.TextInputEditText
+                                android:id="@+id/contentEdit"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:gravity="top"
+                                android:hint="Bullet points..."
+                                android:inputType="textMultiLine"
+                                android:minHeight="150dp"
+                                android:textColor="?android:attr/textColorPrimary" />
+                        </com.google.android.material.textfield.TextInputLayout>
+
+                        <com.google.android.material.button.MaterialButton
+                            android:id="@+id/saveChanges"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_gravity="end"
+                            android:layout_marginTop="16dp"
+                            android:text="Save Changes"
+                            android:textAllCaps="false" />
+
+                    </LinearLayout>
+                </com.google.android.material.card.MaterialCardView>
+
+                <!-- Image Resources Section (restored height) -->
+                <LinearLayout
+                    android:id="@+id/resourcesSection"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginHorizontal="16dp"
+                    android:layout_marginTop="16dp"
+                    android:background="?attr/colorSurfaceVariant"
+                    android:orientation="vertical"
+                    android:padding="9dp">
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+
+                        <TextView
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:text="Image Resources"
+                            android:textColor="?android:attr/textColorPrimary"
+                            android:textSize="16sp"
+                            android:textStyle="bold" />
+
+                        <com.google.android.material.floatingactionbutton.FloatingActionButton
+                            android:id="@+id/addNewImages"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:contentDescription="Add image"
+                            android:outlineProvider="bounds"
+                            android:src="@android:drawable/ic_input_add"
+                            app:fabSize="mini" />
+
+                    </LinearLayout>
+
+                    <HorizontalScrollView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:scrollbars="none">
+
+                        <LinearLayout
+                            android:id="@+id/actualImages"
+                            android:layout_width="wrap_content"
+                            android:layout_height="200dp"
+                            android:orientation="horizontal" />
+                    </HorizontalScrollView>
+                </LinearLayout>
+
+            </LinearLayout>
+        </androidx.core.widget.NestedScrollView>
+    </LinearLayout>
+
+    <!-- Bottom Sheet Container -->
+    <FrameLayout
+        android:id="@+id/bottomSheetContainer"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="@android:color/transparent"
+        android:elevation="16dp"
+        app:layout_behavior="com.google.android.material.bottomsheet.BottomSheetBehavior"
+        tools:elevation="16dp">
+
+        <!-- Your AI Summary Content -->
+        <androidx.constraintlayout.widget.ConstraintLayout
+            android:id="@+id/AISummarysection"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:background="?attr/colorSurface"
+            android:elevation="12dp"
+            android:padding="16dp">
+
+            <!-- Drag Handle inside ConstraintLayout for better touch handling -->
+            <View
+                android:id="@+id/dragHandle"
+                android:layout_width="40dp"
+                android:layout_height="4dp"
+                android:layout_marginTop="0dp"
+                android:background="@drawable/rounded_handle"
+                app:layout_constraintEnd_toEndOf="parent"
+                app:layout_constraintStart_toStartOf="parent"
+                app:layout_constraintTop_toTopOf="parent" />
+
+            <TextView
+                android:id="@+id/summaryTitle"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:text="AI Summary"
+                android:textColor="?android:attr/textColorPrimary"
+                android:textSize="18sp"
+                android:textStyle="bold"
+                app:layout_constraintStart_toStartOf="parent"
+                app:layout_constraintTop_toBottomOf="@id/dragHandle" />
+
+            <View
+                android:id="@+id/statusDot"
+                android:layout_width="12dp"
+                android:layout_height="12dp"
+                android:layout_marginStart="8dp"
+                android:background="@android:color/holo_red_dark"
+                app:layout_constraintBottom_toBottomOf="@id/summaryTitle"
+                app:layout_constraintStart_toEndOf="@id/summaryTitle"
+                app:layout_constraintTop_toTopOf="@id/summaryTitle" />
+
+            <LinearLayout
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:orientation="horizontal"
+                app:layout_constraintEnd_toEndOf="parent"
+                app:layout_constraintTop_toBottomOf="@id/dragHandle">
+
+                <ImageButton
+                    android:id="@+id/copySummary"
+                    android:layout_width="40dp"
+                    android:layout_height="40dp"
+                    android:background="?attr/selectableItemBackgroundBorderless"
+                    android:contentDescription="Copy Summary"
+                    android:src="@android:drawable/ic_menu_save"
+                    app:tint="@color/light_blue_600" />
+
+                <ProgressBar
+                    android:id="@+id/summaryProgress"
+                    android:layout_width="24dp"
+                    android:layout_height="24dp"
+                    android:layout_gravity="center_vertical"
+                    android:layout_marginStart="8dp"
+                    android:visibility="gone" />
+
+                <TextView
+                    android:id="@+id/summaryStatusText"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_gravity="center_vertical"
+                    android:layout_marginStart="4dp"
+                    android:textColor="#FF9800"
+                    android:textSize="12sp"
+                    android:visibility="gone" />
+
+                <com.google.android.material.floatingactionbutton.FloatingActionButton
+                    android:id="@+id/generateAndUpdateAISummary"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="8dp"
+                    android:contentDescription="Generate AI Summary"
+                    app:fabSize="mini"
+                    app:srcCompat="@android:drawable/ic_popup_sync" />
+            </LinearLayout>
+
+            <androidx.core.widget.NestedScrollView
+                android:id="@+id/summaryScroll"
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_marginTop="12dp"
+                android:fillViewport="true"
+                app:layout_constraintBottom_toBottomOf="parent"
+                app:layout_constraintTop_toBottomOf="@id/summaryTitle">
+
+                <TextView
+                    android:id="@+id/aISummary"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:lineSpacingExtra="4sp"
+                    android:text="Tap the button to generate summary..."
+                    android:textColor="?attr/colorPrimary"
+                    android:textSize="14sp" />
+            </androidx.core.widget.NestedScrollView>
+
+        </androidx.constraintlayout.widget.ConstraintLayout>
+
+    </FrameLayout>
+
+</androidx.coordinatorlayout.widget.CoordinatorLayout>
+
+
+
+==================================================
+FILE: app\src\main\res\layout\activity_main.xml
+==================================================
+<?xml version="1.0" encoding="utf-8"?>
+<androidx.constraintlayout.widget.ConstraintLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/widgetLayout"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="#C7A3A3"
+    tools:context=".MainActivity">
+
+
+    <TextView
+        android:id="@+id/textview"
+        android:layout_width="200dp"
+        android:layout_height="59dp"
+        android:layout_marginTop="113dp"
+        android:layout_marginBottom="108dp"
+        android:text="Write your event mindfully"
+        android:textAlignment="center"
+        android:textStyle="bold"
+        app:layout_constraintBottom_toTopOf="@+id/BulletPoints"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toTopOf="parent"
+        app:layout_constraintVertical_bias="0.13" />
+
+    <EditText
+        android:id="@+id/Title"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="100dp"
+        android:layout_marginTop="16dp"
+        android:ems="10"
+        android:hint="Title"
+        android:inputType="text"
+        android:visibility="visible"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintHorizontal_bias="0.099"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toBottomOf="@+id/textview"
+        tools:visibility="visible" />
+
+    <Button
+        android:id="@+id/button"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginBottom="249dp"
+        android:text="Add "
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toBottomOf="@+id/BulletPoints" />
+
+    <EditText
+        android:id="@+id/BulletPoints"
+        android:layout_width="314dp"
+        android:layout_height="0dp"
+        android:layout_marginBottom="21dp"
+        android:background="#F7E49595"
+        android:ems="10"
+        android:gravity="start|top"
+        android:hint="Bullet points"
+        android:inputType="textMultiLine"
+        app:layout_constraintBottom_toTopOf="@+id/button"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintHorizontal_bias="0.5"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toBottomOf="@+id/textview" />
+
+    <TextView
+        android:id="@+id/MessageFromTheOwner"
+        android:layout_width="212dp"
+        android:layout_height="27dp"
+        android:text="I won't let you forget"
+        android:textAlignment="center"
+        android:textStyle="bold|italic"
+        android:visibility="visible"
+        app:layout_constraintBottom_toTopOf="@+id/textview"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintHorizontal_bias="0.633"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toTopOf="parent"
+        app:layout_constraintVertical_bias="0.906"
+        tools:visibility="visible" />
+
+    <ImageView
+        android:id="@+id/imageView"
+        android:layout_width="90dp"
+        android:layout_height="83dp"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintEnd_toStartOf="@+id/MessageFromTheOwner"
+        app:layout_constraintHorizontal_bias="0.551"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toTopOf="parent"
+        app:layout_constraintVertical_bias="0.062"
+        app:srcCompat="@drawable/win_20250807_21_54_00_pro"
+        tools:srcCompat="@tools:sample/avatars" />
+
+</androidx.constraintlayout.widget.ConstraintLayout>
+
+
+==================================================
+FILE: app\src\main\res\layout\activity_read_topic.xml
+==================================================
+<?xml version="1.0" encoding="utf-8"?>
+<androidx.constraintlayout.widget.ConstraintLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/readTopicRoot"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="?android:attr/windowBackground"
+    tools:context=".ReadTopic">
+
+    <!-- Top bar -->
+    <androidx.constraintlayout.widget.ConstraintLayout
+        android:id="@+id/topbar"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:background="?attr/colorSurface"
+        android:elevation="4dp"
+        android:padding="12dp"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toTopOf="parent">
+
+        <ImageButton
+            android:id="@+id/navigateBack1"
+            android:layout_width="48dp"
+            android:layout_height="48dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:onClick="navigateBackToHomescreen"
+            android:src="@drawable/icons8_back_100"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintTop_toTopOf="parent"
+            app:tint="?android:attr/textColorPrimary" />
+
+        <TextView
+            android:id="@+id/dateuploaded"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:background="?attr/colorSecondaryContainer"
+            android:paddingHorizontal="12dp"
+            android:paddingVertical="6dp"
+            android:text="Date"
+            android:textColor="?attr/colorOnSecondaryContainer"
+            android:textSize="14sp"
+            app:layout_constraintBottom_toBottomOf="parent"
+            app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintTop_toTopOf="parent" />
+
+    </androidx.constraintlayout.widget.ConstraintLayout>
+
+    <!-- Scrollable content area -->
+    <androidx.core.widget.NestedScrollView
+        android:id="@+id/contentScroll"
+        android:layout_width="0dp"
+        android:layout_height="0dp"
+        android:fillViewport="true"
+        app:layout_constraintBottom_toTopOf="@+id/footerActions"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toBottomOf="@id/topbar">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:padding="16dp">
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="Title"
+                android:textColor="?android:attr/textColorSecondary"
+                android:textSize="12sp" />
+
+            <TextView
+                android:id="@+id/actualtitle"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:background="?attr/colorSurface"
+                android:elevation="2dp"
+                android:padding="16dp"
+                android:textColor="?android:attr/textColorPrimary"
+                android:textSize="20sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="24dp"
+                android:text="Bullet points"
+                android:textColor="?android:attr/textColorSecondary"
+                android:textSize="12sp" />
+
+            <TextView
+                android:id="@+id/actualbulletpoints"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:lineSpacingExtra="4dp"
+                android:textColor="?android:attr/textColorPrimary"
+                android:textSize="16sp" />
+
+            <!-- Container for multiple images -->
+            <LinearLayout
+                android:id="@+id/readTopicImagesContainer"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="24dp"
+                android:orientation="vertical" />
+
+        </LinearLayout>
+    </androidx.core.widget.NestedScrollView>
+
+    <!-- Footer Actions -->
+    <com.google.android.material.card.MaterialCardView
+        android:id="@+id/footerActions"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        app:cardElevation="8dp"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center"
+            android:padding="12dp">
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/markCompleteBtn"
+                style="@style/Widget.Material3.Button.TonalButton"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Mark as Revision Complete"
+                android:textAllCaps="false"
+                app:icon="@android:drawable/checkbox_on_background" />
+
+        </LinearLayout>
+    </com.google.android.material.card.MaterialCardView>
+
+</androidx.constraintlayout.widget.ConstraintLayout>
+
+
+
+==================================================
+FILE: app\src\main\res\layout\card_ai_summary.xml
+==================================================
+<?xml version="1.0" encoding="utf-8"?>
+<com.google.android.material.card.MaterialCardView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/ai_summary_card_root"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:minWidth="320dp"
+    app:cardBackgroundColor="?attr/colorSurface"
+    app:cardCornerRadius="16dp"
+    app:cardElevation="8dp">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:padding="16dp">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <TextView
+                android:id="@+id/cardTitle"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:text="AI Summary"
+                android:textColor="?attr/colorOnSurface"
+                android:textSize="18sp"
+                android:textStyle="bold" />
+
+            <View
+                android:id="@+id/statusDot"
+                android:layout_width="12dp"
+                android:layout_height="12dp"
+                android:layout_marginEnd="12dp"
+                android:background="@android:color/holo_red_dark" />
+
+            <ImageButton
+                android:id="@+id/copyButton"
+                android:layout_width="40dp"
+                android:layout_height="40dp"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:contentDescription="Copy Summary"
+                android:src="@android:drawable/ic_menu_save"
+                app:tint="?attr/colorPrimary" />
+
+            <ImageButton
+                android:id="@+id/generateButton"
+                android:layout_width="40dp"
+                android:layout_height="40dp"
+                android:layout_marginStart="4dp"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:contentDescription="Update Summary"
+                android:src="@android:drawable/ic_popup_sync"
+                app:tint="?attr/colorPrimary" />
+
+        </LinearLayout>
+
+        <View
+            android:layout_width="match_parent"
+            android:layout_height="1dp"
+            android:layout_marginVertical="12dp"
+            android:background="?attr/colorOutlineVariant" />
+
+        <androidx.core.widget.NestedScrollView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:maxHeight="450dp">
+
+            <TextView
+                android:id="@+id/summaryContent"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:lineSpacingExtra="4sp"
+                android:text="Summary will appear here..."
+                android:textColor="?attr/colorOnSurfaceVariant"
+                android:textSize="14sp" />
+        </androidx.core.widget.NestedScrollView>
+
+        <TextView
+            android:id="@+id/statusText"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:text="Status: Outdated"
+            android:textColor="?attr/colorOnSurface"
+            android:alpha="0.6"
+            android:textSize="12sp" />
+
+    </LinearLayout>
+</com.google.android.material.card.MaterialCardView>
+
+
+
+==================================================
+FILE: app\src\main\res\layout\dialog_image_viewer.xml
+==================================================
+<?xml version="1.0" encoding="utf-8"?>
+<com.google.android.material.card.MaterialCardView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    app:cardCornerRadius="16dp"
+    app:cardElevation="8dp"
+    app:cardUseCompatPadding="true">
+
+    <androidx.constraintlayout.widget.ConstraintLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:background="#222222">
+
+        <!-- Top Bar -->
+        <androidx.constraintlayout.widget.ConstraintLayout
+            android:id="@+id/topBar"
+            android:layout_width="match_parent"
+            android:layout_height="?attr/actionBarSize"
+            android:background="#33000000"
+            android:paddingHorizontal="16dp"
+            app:layout_constraintTop_toTopOf="parent">
+
+            <TextView
+                android:id="@+id/imageDialogTitle"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:text="Images"
+                android:textColor="#FFFFFF"
+                android:textSize="16sp"
+                android:textStyle="bold"
+                app:layout_constraintBottom_toBottomOf="parent"
+                app:layout_constraintEnd_toStartOf="@+id/closeImageDialog"
+                app:layout_constraintStart_toStartOf="parent"
+                app:layout_constraintTop_toTopOf="parent" />
+
+            <ImageButton
+                android:id="@+id/closeImageDialog"
+                android:layout_width="40dp"
+                android:layout_height="40dp"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:contentDescription="Close"
+                android:src="@android:drawable/ic_menu_close_clear_cancel"
+                app:layout_constraintBottom_toBottomOf="parent"
+                app:layout_constraintEnd_toEndOf="parent"
+                app:layout_constraintTop_toTopOf="parent"
+                app:tint="#FFFFFF" />
+
+        </androidx.constraintlayout.widget.ConstraintLayout>
+
+        <!-- Square ViewPager Container -->
+        <androidx.constraintlayout.widget.ConstraintLayout
+            android:id="@+id/pagerContainer"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            app:layout_constraintDimensionRatio="1:1"
+            app:layout_constraintTop_toBottomOf="@id/topBar">
+
+            <androidx.viewpager2.widget.ViewPager2
+                android:id="@+id/imageViewPager"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent" />
+
+        </androidx.constraintlayout.widget.ConstraintLayout>
+
+        <!-- Bottom Indicator -->
+        <TextView
+            android:id="@+id/imageCounter"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginVertical="8dp"
+            android:text="1/1"
+            android:textColor="#CCCCCC"
+            android:textSize="12sp"
+            android:visibility="gone"
+            app:layout_constraintBottom_toBottomOf="parent"
+            app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintTop_toBottomOf="@id/pagerContainer" />
+
+    </androidx.constraintlayout.widget.ConstraintLayout>
+
+</com.google.android.material.card.MaterialCardView>
+
+
+
+==================================================
+FILE: app\src\main\res\layout\fragment_image_slide.xml
+==================================================
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="#E6000000">
+
+    <com.github.chrisbanes.photoview.PhotoView
+        android:id="@+id/slideImageView"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:contentDescription="Topic image"
+        android:scaleType="fitCenter" />
+
+    <!-- Optional: Error/Empty state -->
+    <TextView
+        android:id="@+id/emptyImageText"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="center"
+        android:text="No image available"
+        android:textColor="#80FFFFFF"
+        android:textSize="16sp"
+        android:visibility="gone" />
+
+</FrameLayout>
+
+
+==================================================
+FILE: app\src\main\res\layout\homescreen.xml
+==================================================
+<?xml version="1.0" encoding="utf-8"?>
+<androidx.constraintlayout.widget.ConstraintLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="?android:attr/windowBackground"
+    tools:context=".MainActivity1">
+
+    <!-- Dashboard Card -->
+    <com.google.android.material.card.MaterialCardView
+        android:id="@+id/dashboardCard"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="4dp"
+        app:cardCornerRadius="12dp"
+        app:cardElevation="4dp"
+        app:cardUseCompatPadding="true"
+        app:layout_constraintBottom_toTopOf="@id/contentScroll"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toTopOf="parent"
+        app:layout_constraintWidth_percent="0.9">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:padding="12dp">
+
+            <TextView
+                android:id="@+id/d1"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="Dashboard"
+                android:textAlignment="center"
+                android:textColor="?android:attr/textColorPrimary"
+                android:textSize="18sp"
+                android:textStyle="bold" />
+
+            <!-- Header Row -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:orientation="horizontal">
+
+                <TextView
+                    android:id="@+id/d2"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="Today's Topics"
+                    android:textAlignment="center"
+                    android:textColor="?android:attr/textColorSecondary"
+                    android:textSize="12sp" />
+
+                <TextView
+                    android:id="@+id/d3"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="Pending"
+                    android:textAlignment="center"
+                    android:textColor="?android:attr/textColorSecondary"
+                    android:textSize="12sp" />
+
+                <TextView
+                    android:id="@+id/d4"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="Added Today"
+                    android:textAlignment="center"
+                    android:textColor="?android:attr/textColorSecondary"
+                    android:textSize="12sp" />
+            </LinearLayout>
+
+            <!-- Values Row -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="40dp"
+                android:layout_marginTop="4dp"
+                android:orientation="horizontal">
+
+                <TextView
+                    android:id="@+id/d5"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="1"
+                    android:gravity="center"
+                    android:textColor="?android:attr/textColorPrimary" />
+
+                <TextView
+                    android:id="@+id/d6"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="1"
+                    android:gravity="center"
+                    android:textColor="?android:attr/textColorPrimary" />
+
+                <TextView
+                    android:id="@+id/d7"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="1"
+                    android:gravity="center"
+                    android:textColor="?android:attr/textColorPrimary" />
+            </LinearLayout>
+
+        </LinearLayout>
+    </com.google.android.material.card.MaterialCardView>
+
+    <!-- Content scroll: takes remaining space -->
+    <ScrollView
+        android:id="@+id/contentScroll"
+        android:layout_width="0dp"
+        android:layout_height="0dp"
+        android:fillViewport="true"
+        app:layout_constraintBottom_toTopOf="@+id/manageTopicsCard"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toBottomOf="@+id/dashboardCard">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:padding="16dp">
+
+            <!-- New Topic Section -->
+            <LinearLayout
+                android:id="@+id/NewTopic"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:alpha="0.2"
+                android:orientation="vertical"
+                android:enabled="false">
+
+                <com.google.android.material.materialswitch.MaterialSwitch
+                    android:id="@+id/newtopicinsertiontoggle"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_gravity="start"
+                    android:layout_marginVertical="8dp"
+                    android:onClick="toggleInputPermission"
+                    android:text="Add new topic"
+                    android:textColor="?android:attr/textColorPrimary" />
+
+                <TextView
+                    android:id="@+id/titleshow"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="Title"
+                    android:textColor="?android:attr/textColorPrimary"
+                    android:textSize="14sp"
+                    android:textStyle="bold" />
+
+                <com.google.android.material.textfield.TextInputLayout
+                    android:id="@+id/titleInputLayout"
+                    style="@style/Widget.MaterialComponents.TextInputLayout.OutlinedBox.Dense"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    app:boxCornerRadiusBottomEnd="8dp"
+                    app:boxCornerRadiusBottomStart="8dp"
+                    app:boxCornerRadiusTopEnd="8dp"
+                    app:boxCornerRadiusTopStart="8dp">
+
+                    <com.google.android.material.textfield.TextInputEditText
+                        android:id="@+id/titleinput"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:hint="A single line briefing title"
+                        android:inputType="textCapSentences"
+                        android:maxLines="1"
+                        android:enabled="false"
+                        android:textColor="?android:attr/textColorPrimary" />
+                </com.google.android.material.textfield.TextInputLayout>
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="16dp"
+                    android:text="Bullet points"
+                    android:textColor="?android:attr/textColorPrimary"
+                    android:textSize="14sp"
+                    android:textStyle="bold" />
+
+                <com.google.android.material.textfield.TextInputLayout
+                    android:id="@+id/bulletPointsLayout"
+                    style="@style/Widget.MaterialComponents.TextInputLayout.OutlinedBox.Dense"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    app:boxCornerRadiusBottomEnd="8dp"
+                    app:boxCornerRadiusBottomStart="8dp"
+                    app:boxCornerRadiusTopEnd="8dp"
+                    app:boxCornerRadiusTopStart="8dp">
+
+                    <com.google.android.material.textfield.TextInputEditText
+                        android:id="@+id/bulletpoints"
+                        android:layout_width="match_parent"
+                        android:layout_height="150dp"
+                        android:gravity="top"
+                        android:hint="Points to remember..."
+                        android:inputType="textMultiLine"
+                        android:enabled="false"
+                        android:textColor="?android:attr/textColorPrimary" />
+                </com.google.android.material.textfield.TextInputLayout>
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/addImageBtn"
+                    style="@style/Widget.Material3.Button.TonalButton"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:text="Add Image"
+                    android:textAllCaps="false"
+                    app:icon="@android:drawable/ic_menu_gallery" />
+
+                <HorizontalScrollView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:scrollbars="none">
+
+                    <LinearLayout
+                        android:id="@+id/newTopicThumbnails"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:orientation="horizontal" />
+                </HorizontalScrollView>
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/savenewtopiccontent"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="16dp"
+                    android:onClick="saveNewTopicContent"
+                    android:text="Save"
+                    android:textAllCaps="false"
+                    android:alpha="0"
+                    android:enabled="false"
+                    app:cornerRadius="20dp" />
+
+            </LinearLayout>
+
+            <!-- Past Topics Section -->
+            <TextView
+                android:id="@+id/e6"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="24dp"
+                android:text="Today's Revisions"
+                android:textColor="?android:attr/textColorPrimary"
+                android:textSize="16sp"
+                android:textStyle="bold" />
+
+            <LinearLayout
+                android:id="@+id/currentrevisiontopics"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:orientation="vertical" />
+
+        </LinearLayout>
+    </ScrollView>
+
+    <!-- Manage Topics Card -->
+    <com.google.android.material.card.MaterialCardView
+        android:id="@+id/manageTopicsCard"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_marginBottom="20dp"
+        app:cardCornerRadius="12dp"
+        app:cardElevation="16dp"
+        app:cardUseCompatPadding="true"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toBottomOf="@id/contentScroll"
+        app:layout_constraintWidth_percent="0.9">
+
+        <androidx.constraintlayout.widget.ConstraintLayout
+            android:id="@+id/manage_summarise_topics"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:padding="4dp">
+
+            <com.google.android.material.floatingactionbutton.FloatingActionButton
+                android:id="@+id/fab_ai_added_today"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="8dp"
+                android:contentDescription="AI Added Today Summary"
+                app:fabSize="mini"
+                app:layout_constraintBottom_toTopOf="@id/fab_ai_revision_today"
+                app:layout_constraintEnd_toEndOf="parent"
+                app:layout_constraintStart_toEndOf="@id/manageTopics"
+                app:layout_constraintTop_toTopOf="parent"
+                app:srcCompat="@android:drawable/ic_input_add"
+                app:tint="@color/white" />
+
+            <com.google.android.material.floatingactionbutton.FloatingActionButton
+                android:id="@+id/fab_ai_revision_today"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:contentDescription="AI Today's Revisions Summary"
+                app:fabSize="mini"
+                app:layout_constraintBottom_toBottomOf="parent"
+                app:layout_constraintEnd_toEndOf="parent"
+                app:layout_constraintStart_toEndOf="@id/manageTopics"
+                app:layout_constraintTop_toBottomOf="@+id/fab_ai_added_today"
+                app:srcCompat="@android:drawable/ic_menu_day"
+                app:tint="@color/white" />
+
+            <Button
+                android:id="@+id/manageTopics"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:backgroundTint="@color/light_blue_A200"
+                android:fontFamily="sans-serif-smallcaps"
+                android:onClick="manageTopics"
+                android:text="Manage Topics -->>"
+                android:textSize="18sp"
+                app:layout_constraintBottom_toBottomOf="parent"
+                app:layout_constraintEnd_toStartOf="@+id/fab_ai_added_today"
+                app:layout_constraintStart_toStartOf="parent"
+                app:layout_constraintTop_toTopOf="parent" />
+        </androidx.constraintlayout.widget.ConstraintLayout>
+    </com.google.android.material.card.MaterialCardView>
+
+</androidx.constraintlayout.widget.ConstraintLayout>
+
+
+
+==================================================
+FILE: app\src\main\res\layout\item_image_thumbnail.xml
+==================================================
+<?xml version="1.0" encoding="utf-8"?>
+<androidx.constraintlayout.widget.ConstraintLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="wrap_content"
+    android:layout_height="wrap_content">
+
+    <androidx.cardview.widget.CardView
+        android:id="@+id/imageThumbnailCard"
+        android:layout_width="0dp"
+        android:layout_height="0dp"
+        android:layout_margin="4dp"
+        app:cardCornerRadius="8dp"
+        app:cardElevation="4dp"
+        app:layout_constraintDimensionRatio="1:1"
+        app:layout_constraintWidth_min="80dp"
+        app:layout_constraintHeight_min="80dp"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toTopOf="parent"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintEnd_toEndOf="parent">
+
+        <FrameLayout
+            android:layout_width="match_parent"
+            android:layout_height="match_parent">
+
+            <ImageView
+                android:id="@+id/thumbnailImage"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:contentDescription="Topic image"
+                android:scaleType="centerCrop" />
+
+            <ImageButton
+                android:id="@+id/removeImageButton"
+                android:layout_width="28dp"
+                android:layout_height="28dp"
+                android:layout_gravity="top|end"
+                android:background="@android:drawable/ic_menu_delete"
+                android:backgroundTint="#AA000000"
+                android:contentDescription="Remove image"
+                android:padding="4dp"
+                app:tint="@android:color/white" />
+
+        </FrameLayout>
+    </androidx.cardview.widget.CardView>
+</androidx.constraintlayout.widget.ConstraintLayout>
+
+
+
+==================================================
+FILE: app\src\main\res\layout\manage_topics.xml
+==================================================
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/manageTopicsRoot"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="?android:attr/windowBackground"
+    android:orientation="vertical" >
+
+    <!-- Space for status bar -->
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="4dp" />
+
+    <TextView
+        android:id="@+id/manageHeaderTitle"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:padding="12dp"
+        android:text="Available Topics"
+        android:textAlignment="center"
+        android:textColor="?android:attr/textColorPrimary"
+        android:textSize="22sp"
+        android:textStyle="bold" />
+
+    <ScrollView
+        android:id="@+id/contentScroll"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:padding="8dp">
+
+            <LinearLayout
+                android:id="@+id/topicsaddedtoday"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_margin="5dp"
+                android:orientation="vertical">
+
+                <TextView
+                    android:id="@+id/addedtoday_label"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="Added Today"
+                    android:textAlignment="viewStart"
+                    android:textAllCaps="true"
+                    android:textColor="?android:attr/textColorSecondary"
+                    android:textStyle="bold" />
+
+                <com.google.android.material.card.MaterialCardView
+                    android:id="@+id/addedtoday_card"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    app:cardCornerRadius="8dp"
+                    app:cardElevation="2dp">
+
+                    <LinearLayout
+                        android:id="@+id/addedtoday_LL"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="vertical"
+                        android:padding="8dp"></LinearLayout>
+                </com.google.android.material.card.MaterialCardView>
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/topicsaddedyesterday"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_margin="5dp"
+                android:orientation="vertical">
+
+                <TextView
+                    android:id="@+id/addedyesterday_label"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="Added Yesterday"
+                    android:textAllCaps="true"
+                    android:textColor="?android:attr/textColorSecondary"
+                    android:textStyle="bold" />
+
+                <com.google.android.material.card.MaterialCardView
+                    android:id="@+id/addedyesterday_card"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    app:cardCornerRadius="8dp"
+                    app:cardElevation="2dp">
+
+                    <LinearLayout
+                        android:id="@+id/addedyesterday_LL"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="vertical"
+                        android:padding="8dp"></LinearLayout>
+                </com.google.android.material.card.MaterialCardView>
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/lastadded"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_margin="5dp"
+                android:orientation="vertical">
+
+                <TextView
+                    android:id="@+id/lastadded_label"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="last added"
+                    android:textAllCaps="true"
+                    android:textColor="?android:attr/textColorSecondary"
+                    android:textStyle="bold" />
+
+                <com.google.android.material.card.MaterialCardView
+                    android:id="@+id/lastadded_card"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    app:cardCornerRadius="8dp"
+                    app:cardElevation="2dp">
+
+                    <LinearLayout
+                        android:id="@+id/lastadded_LL"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="vertical"
+                        android:padding="8dp"></LinearLayout>
+                </com.google.android.material.card.MaterialCardView>
+
+            </LinearLayout>
+
+        </LinearLayout>
+    </ScrollView>
+</LinearLayout>
+
+
+
+==================================================
+FILE: app\src\main\res\layout\new_app_widget.xml
+==================================================
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/widgetLayout"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:background="@drawable/widget_rounded_bg"
+    android:orientation="vertical"
+    android:padding="12dp">
+
+    <!-- Widget container with rounded corners via 9-patch background -->
+    <LinearLayout
+        android:id="@+id/controlCard"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginBottom="8dp"
+        android:background="#FAD3D3"
+        android:gravity="center_horizontal|center_vertical"
+        android:orientation="horizontal"
+        android:paddingHorizontal="8dp"
+        android:paddingVertical="8dp">
+
+        <ImageView
+            android:id="@+id/gototopic"
+            android:layout_width="wrap_content"
+            android:layout_height="match_parent"
+            android:layout_weight="1"
+            android:src="@drawable/example_appwidget_preview" />
+
+        <ImageButton
+            android:id="@+id/previousTopic"
+            android:layout_width="28dp"
+            android:layout_height="28dp"
+            android:layout_gravity="center_vertical"
+            android:layout_marginEnd="4dp"
+            android:background="#E0E0E0"
+            android:scaleType="centerInside"
+            android:src="@android:drawable/arrow_up_float" />
+
+        <ImageButton
+            android:id="@+id/nextTopic"
+            android:layout_width="28dp"
+            android:layout_height="28dp"
+            android:layout_gravity="center_vertical"
+            android:background="#E0E0E0"
+            android:scaleType="centerInside"
+            android:src="@android:drawable/arrow_down_float" />
+
+        <Button
+            android:id="@+id/readButton"
+            android:layout_width="wrap_content"
+            android:layout_height="28dp"
+            android:layout_gravity="center_vertical"
+            android:layout_marginStart="8dp"
+            android:background="#E0E0E0"
+            android:text="Read"
+            android:textSize="9sp" />
+
+    </LinearLayout>
+
+    <TextView
+        android:id="@+id/counterText"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="end"
+        android:paddingEnd="12dp"
+        android:text="1/1"
+        android:textColor="#424242"
+        android:textSize="10sp"
+        android:visibility="gone" />
+
+    <TextView
+        android:id="@+id/titleView"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginBottom="4dp"
+        android:background="#FAC1C1"
+        android:gravity="center_vertical"
+        android:padding="8dp"
+        android:text="Topic Title"
+        android:maxLines="1"
+        android:ellipsize="end"
+        android:textColor="#212121"
+        android:textSize="14sp"
+        android:textStyle="bold" />
+
+    <TextView
+        android:id="@+id/bulletPointsView"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:background="#FAC1C1"
+        android:ellipsize="end"
+        android:lineSpacingExtra="2dp"
+        android:maxLines="4"
+        android:padding="8dp"
+        android:text="â€¢ Bullet point 1"
+        android:textColor="#424242"
+        android:textSize="12sp" />
+
+</LinearLayout>
+
+
+
+==================================================
+FILE: app\src\main\res\layout\revisiontopiclistcard.xml
+==================================================
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical" >
+
+    <androidx.cardview.widget.CardView
+        android:id="@+id/card1"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginLeft="2dp"
+        android:layout_marginTop="4dp"
+        android:layout_marginRight="2dp"
+        app:cardBackgroundColor="@color/cardview_light_background"
+        app:cardCornerRadius="5dp">
+
+        <TextView
+            android:id="@+id/card2"
+            android:layout_width="367dp"
+            android:layout_height="wrap_content"
+            android:layout_gravity="left" />
+
+        <CheckBox
+            android:id="@+id/card3"
+            android:layout_width="38dp"
+            android:layout_height="38dp"
+            android:layout_gravity="top|right" />
+
+    </androidx.cardview.widget.CardView>
+
+</LinearLayout>
+
+
+==================================================
+FILE: app\src\main\res\layout\topic.xml
+==================================================
+<?xml version="1.0" encoding="utf-8"?>
+<com.google.android.material.card.MaterialCardView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:layout_marginHorizontal="8dp"
+    android:layout_marginVertical="4dp"
+    app:cardCornerRadius="8dp"
+    app:cardElevation="2dp"
+    android:clickable="true"
+    android:focusable="true"
+    android:foreground="?attr/selectableItemBackground">
+
+    <androidx.constraintlayout.widget.ConstraintLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:padding="5dp">
+
+        <TextView
+            android:id="@+id/topicTitle"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:ellipsize="end"
+            android:maxLines="2"
+            android:text="Topic Title"
+            android:textColor="?android:attr/textColorPrimary"
+            android:textSize="17sp"
+            app:layout_constraintBottom_toBottomOf="parent"
+            app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintTop_toTopOf="parent" />
+
+    </androidx.constraintlayout.widget.ConstraintLayout>
+</com.google.android.material.card.MaterialCardView>
+
+
+
+==================================================
+FILE: app\src\main\res\mipmap-anydpi-v26\ic_launcher.xml
+==================================================
+<?xml version="1.0" encoding="utf-8"?>
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+    <background android:drawable="@drawable/ic_launcher_background"/>
+    <foreground android:drawable="@drawable/ic_launcher_foreground"/>
+    <monochrome android:drawable="@drawable/ic_launcher_foreground"/>
+</adaptive-icon>
+
+
+==================================================
+FILE: app\src\main\res\mipmap-anydpi-v26\ic_launcher_round.xml
+==================================================
+<?xml version="1.0" encoding="utf-8"?>
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+    <background android:drawable="@drawable/ic_launcher_background"/>
+    <foreground android:drawable="@drawable/ic_launcher_foreground"/>
+    <monochrome android:drawable="@drawable/ic_launcher_foreground"/>
+</adaptive-icon>
+
+
+==================================================
+FILE: app\src\main\res\navigation\mobile_navigation.xml
+==================================================
+<?xml version="1.0" encoding="utf-8"?>
+<navigation xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/mobile_navigation"
+    app:startDestination="@+id/nav_home">
+
+    <fragment
+        android:id="@+id/nav_home"
+        android:name="com.example.reviserevise_dontforget.ui.home.HomeFragment"
+        android:label="@string/menu_home"
+        tools:layout="@layout/fragment_home" />
+
+    <fragment
+        android:id="@+id/nav_gallery"
+        android:name="com.example.reviserevise_dontforget.ui.gallery.GalleryFragment"
+        android:label="@string/menu_gallery"
+        tools:layout="@layout/fragment_gallery" />
+
+    <fragment
+        android:id="@+id/nav_slideshow"
+        android:name="com.example.reviserevise_dontforget.ui.slideshow.SlideshowFragment"
+        android:label="@string/menu_slideshow"
+        tools:layout="@layout/fragment_slideshow" />
+</navigation>
+
+
+==================================================
+FILE: app\src\main\res\values\attrs.xml
+==================================================
+<resources>
+    <declare-styleable name="FullscreenAttrs">
+        <attr name="fullscreenBackgroundColor" format="color" />
+        <attr name="fullscreenTextColor" format="color" />
+    </declare-styleable>
+    <declare-styleable name="AppWidgetAttrs">
+        <attr name="appWidgetPadding" format="dimension" />
+        <attr name="appWidgetInnerRadius" format="dimension" />
+        <attr name="appWidgetRadius" format="dimension" />
+    </declare-styleable>
+</resources>
+
+
+==================================================
+FILE: app\src\main\res\values\colors.xml
+==================================================
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="black">#FF000000</color>
+    <color name="white">#FFFFFFFF</color>
+    <color name="light_blue_600">#FF039BE5</color>
+    <color name="light_blue_900">#FF01579B</color>
+    <color name="light_blue_A200">#FF40C4FF</color>
+    <color name="light_blue_A400">#FF00B0FF</color>
+    <color name="black_overlay">#66000000</color>
+    <color name="light_blue_50">#FFE1F5FE</color>
+    <color name="light_blue_200">#FF81D4FA</color>
+</resources>
+
+
+==================================================
+FILE: app\src\main\res\values\dimens.xml
+==================================================
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+
+    <!--
+Refer to App Widget Documentation for margin information
+http://developer.android.com/guide/topics/appwidgets/index.html#CreatingLayout
+    -->
+    <dimen name="widget_margin">0dp</dimen>
+    <!-- Default screen margins, per the Android Design guidelines. -->
+    <dimen name="activity_horizontal_margin">16dp</dimen>
+    <dimen name="activity_vertical_margin">16dp</dimen>
+    <dimen name="nav_header_vertical_spacing">8dp</dimen>
+    <dimen name="nav_header_height">176dp</dimen>
+    <dimen name="fab_margin">16dp</dimen>
+
+</resources>
+
+
+==================================================
+FILE: app\src\main\res\values\ic_launcher_background.xml
+==================================================
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="ic_launcher_background">#5C6BC0</color>
+</resources>
+
+
+==================================================
+FILE: app\src\main\res\values\strings.xml
+==================================================
+<resources>
+    <string name="app_name">Mind Reminder</string>
+    <string name="title_activity_welcome_page">WelcomePage</string>
+    <string name="title_activity_edit_topic">EditTopic</string>
+    <string name="dummy_button">Dummy Button</string>
+    <string name="dummy_content">DUMMY\nCONTENT</string>
+    <string name="appwidget_text">EXAMPLE</string>
+    <string name="configure">Configure</string>
+    <string name="add_widget">Add widget</string>
+    <string name="app_widget_description">This is an app widget description</string>
+    <string name="title_activity_main2">MainActivity2</string>
+    <string name="navigation_drawer_open">Open navigation drawer</string>
+    <string name="navigation_drawer_close">Close navigation drawer</string>
+    <string name="nav_header_title">Android Studio</string>
+    <string name="nav_header_subtitle">android.studio@android.com</string>
+    <string name="nav_header_desc">Navigation header</string>
+    <string name="action_settings">Settings</string>
+
+    <string name="menu_home">Home</string>
+    <string name="menu_gallery">Gallery</string>
+    <string name="menu_slideshow">Slideshow</string>
+</resources>
+
+
+==================================================
+FILE: app\src\main\res\values\styles.xml
+==================================================
+<resources>
+
+    <style name="Widget.Theme.ReviseReviseDontForget.ActionBar.Fullscreen" parent="Widget.AppCompat.ActionBar">
+        <item name="android:background">@color/black_overlay</item>
+    </style>
+
+    <style name="Widget.Theme.ReviseReviseDontForget.ButtonBar.Fullscreen" parent="">
+        <item name="android:background">@color/black_overlay</item>
+        <item name="android:buttonBarStyle">?android:attr/buttonBarStyle</item>
+    </style>
+
+    <style name="Widget.ReviseReviseDonotForget.AppWidget.Container" parent="android:Widget">
+        <item name="android:id">@android:id/background</item>
+        <item name="android:background">?android:attr/colorBackground</item>
+    </style>
+
+    <style name="Widget.ReviseReviseDonotForget.AppWidget.InnerView" parent="android:Widget">
+        <item name="android:background">?android:attr/colorBackground</item>
+        <item name="android:textColor">?android:attr/textColorPrimary</item>
+    </style>
+</resources>
+
+
+==================================================
+FILE: app\src\main\res\values\themes.xml
+==================================================
+<resources xmlns:tools="http://schemas.android.com/tools">
+    <!-- Base application theme. -->
+    <style name="Base.Theme.ReviseReviseDontForget" parent="Theme.Material3.DayNight.NoActionBar">
+        <!-- Transparent system bars -->
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <!-- Light/Dark bar icons -->
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightNavigationBar" tools:targetApi="27">true</item>
+        <item name="colorSecondaryContainer">?attr/colorSurfaceVariant</item>
+        <item name="colorOnSecondaryContainer">?attr/colorOnSurfaceVariant</item>
+    </style>
+
+    <style name="Theme.ReviseReviseDontForget" parent="Base.Theme.ReviseReviseDontForget" />
+
+    <style name="Theme.ReviseReviseDontForget.NoActionBar" parent="Theme.ReviseReviseDontForget" />
+
+    <style name="TransparentDialog" parent="Theme.Material3.DayNight.Dialog">
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:windowElevation">0dp</item>
+    </style>
+</resources>
+
+
+
+==================================================
+FILE: app\src\main\res\values-land\dimens.xml
+==================================================
+<resources>
+      <dimen name="fab_margin">48dp</dimen>
+   </resources>
+
+
+==================================================
+FILE: app\src\main\res\values-night\themes.xml
+==================================================
+<resources xmlns:tools="http://schemas.android.com/tools">
+    <!-- Base application theme for night mode. -->
+    <style name="Base.Theme.ReviseReviseDontForget" parent="Theme.Material3.DayNight.NoActionBar">
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <!-- Light icons for dark theme -->
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar" tools:targetApi="27">false</item>
+        <item name="colorSecondaryContainer">?attr/colorSurfaceVariant</item>
+        <item name="colorOnSecondaryContainer">?attr/colorOnSurfaceVariant</item>
+    </style>
+
+    <style name="Theme.ReviseReviseDontForget" parent="Base.Theme.ReviseReviseDontForget" />
+
+    <style name="Theme.ReviseReviseDontForget.NoActionBar" parent="Theme.ReviseReviseDontForget" />
+</resources>
+
+
+
+==================================================
+FILE: app\src\main\res\values-night-v31\themes.xml
+==================================================
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!--
+    Having themes.xml for night-v31 because of the priority order of the resource qualifiers.
+    -->
+    <style name="Theme.ReviseReviseDontForget.AppWidgetContainerParent" parent="@android:style/Theme.DeviceDefault.DayNight">
+        <item name="appWidgetRadius">@android:dimen/system_app_widget_background_radius</item>
+        <item name="appWidgetInnerRadius">@android:dimen/system_app_widget_inner_radius</item>
+    </style>
+</resources>
+
+
+==================================================
+FILE: app\src\main\res\values-v21\styles.xml
+==================================================
+<resources>
+
+    <style name="Widget.ReviseReviseDonotForget.AppWidget.Container" parent="android:Widget">
+        <item name="android:id">@android:id/background</item>
+        <item name="android:padding">?attr/appWidgetPadding</item>
+        <item name="android:background">@drawable/app_widget_background</item>
+    </style>
+
+    <style name="Widget.ReviseReviseDonotForget.AppWidget.InnerView" parent="android:Widget">
+        <item name="android:padding">?attr/appWidgetPadding</item>
+        <item name="android:background">@drawable/app_widget_inner_view_background</item>
+        <item name="android:textColor">?android:attr/textColorPrimary</item>
+    </style>
+</resources>
+
+
+==================================================
+FILE: app\src\main\res\values-v31\styles.xml
+==================================================
+<resources>
+
+    <style name="Widget.ReviseReviseDonotForget.AppWidget.Container" parent="android:Widget">
+        <item name="android:id">@android:id/background</item>
+        <item name="android:padding">?attr/appWidgetPadding</item>
+        <item name="android:background">@drawable/app_widget_background</item>
+        <item name="android:clipToOutline">true</item>
+    </style>
+
+    <style name="Widget.ReviseReviseDonotForget.AppWidget.InnerView" parent="android:Widget">
+        <item name="android:padding">?attr/appWidgetPadding</item>
+        <item name="android:background">@drawable/app_widget_inner_view_background</item>
+        <item name="android:textColor">?android:attr/textColorPrimary</item>
+        <item name="android:clipToOutline">true</item>
+    </style>
+</resources>
+
+
+==================================================
+FILE: app\src\main\res\values-v31\themes.xml
+==================================================
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!--
+    Having themes.xml for v31 variant because @android:dimen/system_app_widget_background_radius
+     and @android:dimen/system_app_widget_internal_padding requires API level 31
+    -->
+    <style name="Theme.ReviseReviseDontForget.AppWidgetContainerParent" parent="@android:style/Theme.DeviceDefault.DayNight">
+        <item name="appWidgetRadius">@android:dimen/system_app_widget_background_radius</item>
+        <item name="appWidgetInnerRadius">@android:dimen/system_app_widget_inner_radius</item>
+    </style>
+</resources>
+
+
+==================================================
+FILE: app\src\main\res\values-w1240dp\dimens.xml
+==================================================
+<resources>
+      <dimen name="fab_margin">200dp</dimen>
+   </resources>
+
+
+==================================================
+FILE: app\src\main\res\values-w600dp\dimens.xml
+==================================================
+<resources>
+      <dimen name="fab_margin">48dp</dimen>
+   </resources>
+
+
+==================================================
+FILE: app\src\main\res\xml\backup_rules.xml
+==================================================
+<?xml version="1.0" encoding="utf-8"?><!--
+   Sample backup rules file; uncomment and customize as necessary.
+   See https://developer.android.com/guide/topics/data/autobackup
+   for details.
+   Note: This file is ignored for devices older than API 31
+   See https://developer.android.com/about/versions/12/backup-restore
+-->
+<full-backup-content>
+    <!--
+   <include domain="sharedpref" path="."/>
+   <exclude domain="sharedpref" path="device.xml"/>
+-->
+</full-backup-content>
+
+
+==================================================
+FILE: app\src\main\res\xml\data_extraction_rules.xml
+==================================================
+<?xml version="1.0" encoding="utf-8"?><!--
+   Sample data extraction rules file; uncomment and customize as necessary.
+   See https://developer.android.com/about/versions/12/backup-restore#xml-changes
+   for details.
+-->
+<data-extraction-rules>
+    <cloud-backup>
+        <!-- TODO: Use <include> and <exclude> to control what is backed up.
+        <include .../>
+        <exclude .../>
+        -->
+    </cloud-backup>
+    <!--
+    <device-transfer>
+        <include .../>
+        <exclude .../>
+    </device-transfer>
+    -->
+</data-extraction-rules>
+
+
+==================================================
+FILE: app\src\main\res\xml\network_security_config.xml
+==================================================
+<?xml version="1.0" encoding="utf-8"?>
+<network-security-config>
+    <domain-config cleartextTrafficPermitted="true">
+        <domain includeSubdomains="true">10.0.2.2</domain>
+        <domain includeSubdomains="true">192.168.0.6</domain>
+    </domain-config>
+</network-security-config>
+
+
+==================================================
+FILE: app\src\main\res\xml\new_app_widget_info.xml
+==================================================
+<?xml version="1.0" encoding="utf-8"?>
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    android:description="@string/app_widget_description"
+    android:initialKeyguardLayout="@layout/new_app_widget"
+    android:initialLayout="@layout/new_app_widget"
+    android:minWidth="250dp"
+    android:minHeight="250dp"
+    android:previewImage="@drawable/example_appwidget_preview"
+    android:previewLayout="@layout/new_app_widget"
+    android:resizeMode="horizontal|vertical"
+    android:targetCellWidth="4"
+    android:targetCellHeight="4"
+    android:updatePeriodMillis="86400000"
+    android:widgetCategory="home_screen" />
+
+
+==================================================
+FILE: build.gradle.kts
+==================================================
+// Top-level build file where you can add configuration options common to all sub-projects/modules.
+plugins {
+    alias(libs.plugins.android.application) apply false
+    alias(libs.plugins.google.gms.google.services) apply false
+}
+
+
+
+==================================================
+FILE: gradle.properties
+==================================================
+# Project-wide Gradle settings.
+org.gradle.jvmargs=-Xmx2048m -Dfile.encoding=UTF-8
+android.useAndroidX=true
+android.nonTransitiveRClass=true
+org.gradle.java.home=C:/Program Files/Java/jdk-21
+
+
+
+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+
+==================================================
+FILE: gradle\libs.versions.toml
+==================================================
+[versions]
+agp = "8.9.1"
+googleGmsGoogleServices = "4.4.2"
+appcompat = "1.7.0"
+material = "1.12.0"
+activity = "1.10.0"
+constraintlayout = "2.2.0"
+lifecycle = "2.8.7"
+coordinatorlayout = "1.2.0"
+cardview = "1.0.0"
+navigation = "2.8.8"
+firebaseDatabase = "21.0.0"
+firebaseCrashlyticsBuildtools = "3.0.3"
+viewpager2 = "1.1.0"
+glide = "4.16.0"
+photoview = "2.3.0"
+gson = "2.11.0"
+okhttp = "4.12.0"
+junit = "4.13.2"
+extJunit = "1.2.1"
+espressoCore = "3.6.1"
+
+[libraries]
+appcompat = { group = "androidx.appcompat", name = "appcompat", version.ref = "appcompat" }
+material = { group = "com.google.android.material", name = "material", version.ref = "material" }
+activity = { group = "androidx.activity", name = "activity", version.ref = "activity" }
+constraintlayout = { group = "androidx.constraintlayout", name = "constraintlayout", version.ref = "constraintlayout" }
+lifecycle-runtime = { group = "androidx.lifecycle", name = "lifecycle-runtime", version.ref = "lifecycle" }
+lifecycle-livedata = { group = "androidx.lifecycle", name = "lifecycle-livedata", version.ref = "lifecycle" }
+lifecycle-viewmodel = { group = "androidx.lifecycle", name = "lifecycle-viewmodel", version.ref = "lifecycle" }
+coordinatorlayout = { group = "androidx.coordinatorlayout", name = "coordinatorlayout", version.ref = "coordinatorlayout" }
+cardview = { group = "androidx.cardview", name = "cardview", version.ref = "cardview" }
+navigation-fragment = { group = "androidx.navigation", name = "navigation-fragment", version.ref = "navigation" }
+navigation-ui = { group = "androidx.navigation", name = "navigation-ui", version.ref = "navigation" }
+firebase-database = { group = "com.google.firebase", name = "firebase-database", version.ref = "firebaseDatabase" }
+firebase-crashlytics-buildtools = { group = "com.google.firebase", name = "firebase-crashlytics-buildtools", version.ref = "firebaseCrashlyticsBuildtools" }
+viewpager2 = { group = "androidx.viewpager2", name = "viewpager2", version.ref = "viewpager2" }
+glide = { group = "com.github.bumptech.glide", name = "glide", version.ref = "glide" }
+photoview = { group = "com.github.chrisbanes", name = "PhotoView", version.ref = "photoview" }
+gson = { group = "com.google.code.gson", name = "gson", version.ref = "gson" }
+okhttp = { group = "com.squareup.okhttp3", name = "okhttp", version.ref = "okhttp" }
+junit = { group = "junit", name = "junit", version.ref = "junit" }
+ext-junit = { group = "androidx.test.ext", name = "junit", version.ref = "extJunit" }
+espresso-core = { group = "androidx.test.espresso", name = "espresso-core", version.ref = "espressoCore" }
+
+[plugins]
+android-application = { id = "com.android.application", version.ref = "agp" }
+google-gms-google-services = { id = "com.google.gms.google-services", version.ref = "googleGmsGoogleServices" }
+
+
+
+==================================================
+FILE: gradle\wrapper\gradle-wrapper.properties
+==================================================
+#Fri Oct 23 17:36:03 IST 2026
+distributionBase=GRADLE_USER_HOME
+distributionPath=wrapper/dists
+distributionUrl=https\://services.gradle.org/distributions/gradle-8.14.5-bin.zip
+zipStoreBase=GRADLE_USER_HOME
+zipStorePath=wrapper/dists
+
+
+
+==================================================
+FILE: README.md
+==================================================
+# Revise & Revise - Don't Forget
+
+**Revise & Revise - Don't Forget** is a feature-rich native Android application designed to help users retain knowledge through spaced repetition scheduling, on-device local AI summarization, cloud sync, and interactive home screen widgets.
+
+---
+
+## ðŸš€ Key Features
+
+* **ðŸ“… Spaced Repetition System (SRS):** Automatically schedules 1st, 2nd, and 3rd revisions for every topic created, tracking progress and ensuring topics are reviewed at optimal intervals.
+* **ðŸ§  Local On-Device AI Summarization:** Integrates `llama.cpp` (`LlamaAndroid`) to generate AI-powered summaries of topics and daily revision workloads using lightweight GGUF models (`Qwen2.5-1.5B-Instruct-Q4_K_M` / `Gemma-2B`) entirely offline without external API costs.
+* **ðŸ’¾ Local SQLite Storage:** Uses custom `SQLiteOpenHelper` database schema storing topic titles, content, bullet points, revision schedules, attached images, and AI summaries.
+* **â˜ï¸ Firebase Realtime Database Sync:** Provides seamless backup and sync across devices for revision content and schedule metadata.
+* **ðŸ–¼ï¸ App Widget Support:** Home screen widget allows users to view today's due revision topics, cycle through them, and open topic details directly.
+* **ðŸ”” Daily Background Scheduling & Notifications:** Uses `AlarmManager`, `WorkManager`, and `BroadcastReceiver` (`DailyUpdateReceiver`, `BootReceiver`) to trigger daily revision reminders and system notifications.
+* **ðŸ“· Image Attachments:** Attach image snapshots to topics, stored in local database tables and previewable with full-screen zoom dialogs.
+
+---
+
+## ðŸ“ Architecture & Tech Stack
+
+```
++-------------------------------------------------------------------------+
+|                              Presentation Layer                         |
+|   MainActivity1  *  ReadTopic  *  EditTopic  *  ManageTopics            |
+|   AppWidgetProvider  *  ImageDialogHelper  *  Material Design 3       |
++------------------------------------+------------------------------------+
+                                     |
++------------------------------------+------------------------------------+
+|                               Domain & Services                         |
+|   GgufService (Local LLM Inference via LlamaAndroid)                    |
+|   ModelDownloader (Automatic GGUF Model Downloader)                     |
+|   AlarmScheduler  *  DailyUpdateReceiver  *  UpdateWorker               |
++------------------------------------+------------------------------------+
+                                     |
++------------------------------------+------------------------------------+
+|                              Data Storage Layer                         |
+|   AddAndRetrieveTopic (SQLiteOpenHelper - TopicTitle.db)               |
+|   Firebase Realtime Database (Cloud Sync & Backup)                      |
++-------------------------------------------------------------------------+
+```
+
+### Stack Components
+* **Language:** Java 17 / 21
+* **UI Framework:** Android View System, Material Design 3 (`com.google.android.material`)
+* **Local Database:** SQLite (`AddAndRetrieveTopic.java`)
+* **Local AI Engine:** `LlamaAndroid` (`org.nehuatl.llamacpp:llama-android`), executing `.gguf` models
+* **Cloud Sync:** Firebase Realtime Database (`com.google.firebase:firebase-database`)
+* **Background Processing:** `WorkManager` (`androidx.work`), `AlarmManager`, `ForegroundService`
+* **Image Management:** Glide (`com.github.bumptech.glide`), PhotoView (`com.github.chrisbanes:PhotoView`)
+
+---
+
+## ðŸ—‚ï¸ Database Schema (`TopicTitle.db`)
+
+The app manages local data using `AddAndRetrieveTopic.java` with versioned migration strategies across six primary tables:
+
+1. `RevisionContent`: Stores topic ID, title, bullet points, topic summary, summary status, created date, and flags.
+2. `RevisionSchedule`: Tracks scheduled dates and completion statuses (`status1`, `status2`, `status3`) for 1st, 2nd, and 3rd revisions.
+3. `TopicImages`: Stores topic image attachments as BLOB entries linked via `topicID`.
+4. `AISummaries`: Caches aggregated daily and topic-level AI summaries.
+5. `DeletedContent`: Keeps track of deleted items for sync synchronization.
+6. `DailyStats`: Stores historical completion data and statistics.
+
+---
+
+## âš™ï¸ Key Classes & Modules
+
+| Class Name | Description |
+|---|---|
+| [`MainActivity1`](app/src/main/java/com/example/reviserevise_dontforget/MainActivity1.java) | Main entry point; handles topic creation, daily revision lists, summary cards, and manual sync triggers. |
+| [`AddAndRetrieveTopic`](app/src/main/java/com/example/reviserevise_dontforget/AddAndRetrieveTopic.java) | Central SQLite helper managing tables, database migrations, CRUD operations, and schedule status updates. |
+| [`GgufService`](app/src/main/java/com/example/reviserevise_dontforget/GgufService.java) | Background service running local LLM inference using GGUF models with watchdog timeout protection. |
+| [`ModelDownloader`](app/src/main/java/com/example/reviserevise_dontforget/ModelDownloader.java) | Downloads GGUF model files over HTTP with progress tracking and retry logic. |
+| [`AppWidgetProvider`](app/src/main/java/com/example/reviserevise_dontforget/AppWidgetProvider.java) | Implements home screen app widget updates, topic navigation (Next/Previous), and detail launches. |
+| [`AlarmScheduler`](app/src/main/java/com/example/reviserevise_dontforget/AlarmScheduler.java) | Schedules daily midnight alarms using `AlarmManager` to refresh revision queues. |
+| [`DailyUpdateReceiver`](app/src/main/java/com/example/reviserevise_dontforget/DailyUpdateReceiver.java) | Handles midnight broadcast events to update revision statuses and post notifications. |
+| [`UpdateWorker`](app/src/main/java/com/example/reviserevise_dontforget/UpdateWorker.java) | WorkManager periodic task responsible for background data sync and notification management. |
+| [`EditTopic`](app/src/main/java/com/example/reviserevise_dontforget/EditTopic.java) | Activity for viewing, editing, and updating existing topics and schedule dates. |
+| [`ReadTopic`](app/src/main/java/com/example/reviserevise_dontforget/ReadTopic.java) | Full-screen view for reading topic content, images, and AI summaries. |
+| [`ManageTopics`](app/src/main/java/com/example/reviserevise_dontforget/ManageTopics.java) | Lists and filters all stored topics for management or deletion. |
+| [`NotificationHelper`](app/src/main/java/com/example/reviserevise_dontforget/NotificationHelper.java) | Utility for building and displaying Android system notifications for scheduled revisions. |
+| [`ImageDialogHelper`](app/src/main/java/com/example/reviserevise_dontforget/ImageDialogHelper.java) | Displays dialogs for full-size topic image viewing and zoom operations. |
+
+---
+
+## ðŸ› ï¸ Build & Setup Instructions
+
+### Prerequisites
+* **Android Studio:** 2024.1+ (Ladybug / Meerkat or newer)
+* **JDK:** Java 21 (JetBrains Runtime 21 recommended)
+* **Gradle:** 8.11.1
+* **Android Gradle Plugin (AGP):** 8.9.1
+* **Target SDK:** 35 (Android 15) | **Min SDK:** 24 (Android 7.0)
+
+### Getting Started
+
+1. **Clone the Repository:**
+   ```bash
+   git clone https://github.com/your-username/ReviseReviseDontForget.git
+   cd ReviseReviseDontForget
+   ```
+
+2. **Configure Local AI Model (Optional for AI Summaries):**
+   * Download a compatible `.gguf` model file (e.g., `Qwen2.5-1.5B-Instruct-Q4_K_M.gguf`).
+   * Place the `.gguf` file into the app's internal files directory (`/data/data/com.example.reviserevise_dontforget/files/`), or trigger the model prompt inside the app to let `ModelDownloader` download it automatically.
+
+3. **Firebase Setup (Optional for Sync):**
+   * Place your `google-services.json` configuration file into the `app/` module directory.
+
+4. **Build & Run:**
+   * Open the project in Android Studio.
+   * Sync Gradle dependencies (`gradle_sync`).
+   * Run the app on an Android device or emulator running Android 7.0 (API 24) or higher.
+
+---
+
+## ðŸ“„ License
+
+This project is licensed under the MIT License - see the LICENSE file for details.
+
+
+
+==================================================
+FILE: settings.gradle.kts
+==================================================
+pluginManagement {
+    repositories {
+        google {
+            content {
+                includeGroupByRegex("com\\.android.*")
+                includeGroupByRegex("com\\.google.*")
+                includeGroupByRegex("androidx.*")
+            }
+        }
+        mavenCentral()
+        gradlePluginPortal()
+    }
+}
+dependencyResolutionManagement {
+    repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+    repositories {
+        google()
+        mavenCentral()
+        maven { url = uri("https://jitpack.io") }
+    }
+}
+
+rootProject.name = "Revise&Revise-DonotForget"
+include(":app")
+
+
+
+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
