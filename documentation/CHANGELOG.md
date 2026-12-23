@@ -48,4 +48,11 @@
 - Added `LocalModelManager.kt` (offline SAF `.gguf` import, validation, ABI/storage checks, safe deletion), `ModelDownloadWorker.kt` (OkHttp streaming progress, cooperative cancellation, verification), and `"model_downloads"` notification channel in `NotificationHelper.kt`.
 - Added the **On-Device AI Model (Offline)** section to `SettingsScreen` (device compatibility, free space, download/cancel with live progress bar, offline `.gguf` import, and delete confirmation).
 
+### Stage 6 — Optional Remote Cloud AI Offload Client (`enhanced/`)
+- Added `CloudAiContract.kt` (HTTPS-only URL normalization, credential/whitespace rejection, `/v1/summarize` & `/health` URL builders, schema-versioned JSON request serializer, and strict bounded response parser).
+- Replaced the stub provider with `RemoteCloudAiProvider.kt` using OkHttp `4.12.0` (strict timeouts, redirects disabled, 256 KB response limit, JSON `Content-Type` validation, and `testConnection()` health check).
+- Updated `AiInferenceCoordinator` in `AiInferenceProvider.kt` so `LOCAL_ONLY` never makes network requests and `PREFER_CLOUD_OFFLOAD` falls back automatically to offline mode with an explicit reason when the remote server is unreachable or errors.
+- Updated `SettingsScreen` with inline HTTPS URL validation and a **Test Server** button, and updated `ReadTopicScreen` with a busy spinner and summary source label on the read-only Assistant Note card.
+- Added `CloudAiContractTest.kt` covering URL validation, JSON contract parsing/clamping, and offline-first coordinator fallback behavior.
+
 *(Note: Android Gradle compilation, emulator execution, and JUnit/Room tests must be run locally in Android Studio / CI, as this environment does not include the Android SDK or JDK.)*

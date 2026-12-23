@@ -5,12 +5,12 @@ import android.content.Context
 import com.reviserevise.enhanced.background.DailyRevisionWorker
 import com.reviserevise.enhanced.background.NotificationHelper
 import com.reviserevise.enhanced.data.ai.LocalModelManager
+import com.reviserevise.enhanced.data.ai.RemoteCloudAiProvider
 import com.reviserevise.enhanced.data.local.EnhancedRevisionDatabase
 import com.reviserevise.enhanced.data.media.TopicImageStore
 import com.reviserevise.enhanced.data.repository.TopicRepository
 import com.reviserevise.enhanced.domain.ai.AiInferenceCoordinator
 import com.reviserevise.enhanced.domain.ai.LocalGgufAiProvider
-import com.reviserevise.enhanced.domain.ai.OptionalCloudAiProvider
 import com.reviserevise.enhanced.domain.model.AiExecutionMode
 
 class MindReminderApp : Application() {
@@ -27,6 +27,9 @@ class MindReminderApp : Application() {
     lateinit var modelManager: LocalModelManager
         private set
 
+    lateinit var cloudProvider: RemoteCloudAiProvider
+        private set
+
     lateinit var aiCoordinator: AiInferenceCoordinator
         private set
 
@@ -40,7 +43,7 @@ class MindReminderApp : Application() {
         modelManager = LocalModelManager(this)
 
         val localProvider = LocalGgufAiProvider(snapshotProvider = modelManager::getSnapshot)
-        val cloudProvider = OptionalCloudAiProvider(serverEndpointProvider = ::getOptionalCloudEndpoint)
+        cloudProvider = RemoteCloudAiProvider(serverEndpointProvider = ::getOptionalCloudEndpoint)
         aiCoordinator = AiInferenceCoordinator(localProvider, cloudProvider)
 
         NotificationHelper.createChannel(this)

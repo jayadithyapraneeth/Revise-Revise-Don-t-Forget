@@ -80,8 +80,10 @@ import androidx.compose.ui.unit.dp
 import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import com.reviserevise.enhanced.background.ModelDownloadWorker
+import com.reviserevise.enhanced.data.ai.CloudConnectionResult
 import com.reviserevise.enhanced.data.ai.ImportModelResult
 import com.reviserevise.enhanced.data.ai.LocalModelManager
+import com.reviserevise.enhanced.data.ai.RemoteCloudAiProvider
 import com.reviserevise.enhanced.data.local.DeletedTopicEntity
 import com.reviserevise.enhanced.data.local.RevisionHistoryEntity
 import com.reviserevise.enhanced.data.media.ImportImageResult
@@ -89,6 +91,7 @@ import com.reviserevise.enhanced.data.media.TopicImageStore
 import com.reviserevise.enhanced.data.repository.SaveTopicResult
 import com.reviserevise.enhanced.domain.ai.AiInferenceCoordinator
 import com.reviserevise.enhanced.domain.ai.AiInferenceOutcome
+import com.reviserevise.enhanced.domain.ai.CloudAiContract
 import com.reviserevise.enhanced.domain.ai.LocalModelCatalog
 import com.reviserevise.enhanced.domain.model.AiExecutionMode
 import com.reviserevise.enhanced.domain.model.RevisionStage
@@ -795,6 +798,8 @@ fun ReadTopicScreen(
 ) {
     val scope = rememberCoroutineScope()
     var aiMessage by remember { mutableStateOf<String?>(null) }
+    var aiSource by remember { mutableStateOf<String?>(null) }
+    var isSummarizing by remember { mutableStateOf(false) }
     var viewerIndex by remember { mutableStateOf<Int?>(null) }
 
     Scaffold(
@@ -900,16 +905,36 @@ fun ReadTopicScreen(
                     Button(onClick = onComplete, enabled = canComplete) {
                         Text(if (canComplete) "Mark Revision Complete" else "Not Due Today")
                     }
-                    OutlinedButton(onClick = {
-                        scope.launch {
-                            aiMessage = when (val outcome = aiCoordinator.summarize(item.topic.title, item.topic.bulletPoints, aiMode)) {
-                                is AiInferenceOutcome.Success -> outcome.result.summary
-                                is AiInferenceOutcome.Unavailable -> outcome.reason
-                                is AiInferenceOutcome.Error -> outcome.message
+                    OutlinedButton(
+                        enabled = !isSummarizing,
+                        onClick = {
+                            isSummarizing = true
+                            scope.launch {
+                                when (val outcome = aiCoordinator.summarize(item.topic.title, item.topic.bulletPoints, aiMode)) {
+                                    is AiInferenceOutcome.Success -> {
+                                        aiSource = outcome.result.source
+                                        aiMessage = outcome.result.summary
+                                    }
+                                    is AiInferenceOutcome.Unavailable -> {
+                                        aiSource = null
+                                        aiMessage = outcome.reason
+                                    }
+                                    is AiInferenceOutcome.Error -> {
+                                        aiSource = null
+                                        aiMessage = outcome.message
+                                    }
+                                }
+                                isSummarizing = false
                             }
                         }
-                    }) {
-                        Text("AI Summary")
+                    ) {
+                        if (isSummarizing) {
+                            CircularProgressIndicator(strokeWidth = 2.dp, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text("Working...")
+                        } else {
+                            Text("AI Summary")
+                        }
                     }
                 }
             }
@@ -917,7 +942,12 @@ fun ReadTopicScreen(
                 item {
                     Card(modifier = Modifier.fillMaxWidth()) {
                         Column(modifier = Modifier.padding(14.dp)) {
-                            Text("Assistant Note (does not edit your saved notes)", style = MaterialTheme.typography.labelSmall)
+                            val header = if (aiSource != null) {
+                                "Assistant Note — $aiSource (does not edit your saved notes)"
+                            } else {
+                                "Assistant Note (does not edit your saved notes)"
+                            }
+                            Text(header, style = MaterialTheme.typography.labelSmall)
                             Spacer(Modifier.height(4.dp))
                             Text(aiMessage.orEmpty(), style = MaterialTheme.typography.bodyMedium)
                         }
@@ -1183,6 +1213,7 @@ fun SettingsScreen(
     currentEndpoint: String,
     deletedCount: Int,
     modelManager: LocalModelManager,
+    cloudProvider: RemoteCloudAiProvider,
     onBack: () -> Unit,
     onOpenDeleted: () -> Unit,
     onSaveSettings: (AiExecutionMode, String) -> Unit,
@@ -1194,6 +1225,9 @@ fun SettingsScreen(
     var mode by remember { mutableStateOf(currentMode) }
     var endpoint by remember { mutableStateOf(currentEndpoint) }
     var savedNotice by remember { mutableStateOf(false) }
+    var serverTestStatus by remember { mutableStateOf<String?>(null) }
+    var isTestingServer by remember { mutableStateOf(false) }
+    var serverTestError by remember { mutableStateOf(false) }
     var backupStatus by remember { mutableStateOf<String?>(null) }
 
     var installedModels by remember { mutableStateOf(modelManager.getInstalledModels()) }
@@ -1405,31 +1439,96 @@ fun SettingsScreen(
             HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
 
             Text("AI Processing Mode (Local-First)", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.clickable { mode = AiExecutionMode.LOCAL_ONLY }) {
-                RadioButton(selected = mode == AiExecutionMode.LOCAL_ONLY, onClick = { mode = AiExecutionMode.LOCAL_ONLY })
+            Text(
+                "Offline on-device processing is primary. Cloud offload is an optional HTTPS server for lower latency — no account or login is required, and failures fall back to offline mode automatically.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.clickable { mode = AiExecutionMode.LOCAL_ONLY; savedNotice = false }) {
+                RadioButton(selected = mode == AiExecutionMode.LOCAL_ONLY, onClick = { mode = AiExecutionMode.LOCAL_ONLY; savedNotice = false })
                 Text("Local on-device only (default, works offline)")
             }
-            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.clickable { mode = AiExecutionMode.PREFER_CLOUD_OFFLOAD }) {
-                RadioButton(selected = mode == AiExecutionMode.PREFER_CLOUD_OFFLOAD, onClick = { mode = AiExecutionMode.PREFER_CLOUD_OFFLOAD })
+            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.clickable { mode = AiExecutionMode.PREFER_CLOUD_OFFLOAD; savedNotice = false }) {
+                RadioButton(selected = mode == AiExecutionMode.PREFER_CLOUD_OFFLOAD, onClick = { mode = AiExecutionMode.PREFER_CLOUD_OFFLOAD; savedNotice = false })
                 Text("Optional Cloud AI offload (for lower latency when online)")
             }
+            val endpointTrimmed = endpoint.trim()
+            val showEndpointError = mode == AiExecutionMode.PREFER_CLOUD_OFFLOAD &&
+                endpointTrimmed.isNotEmpty() &&
+                CloudAiContract.normalizeBaseUrl(endpointTrimmed) == null
             OutlinedTextField(
                 value = endpoint,
-                onValueChange = { endpoint = it; savedNotice = false },
+                onValueChange = {
+                    endpoint = it
+                    savedNotice = false
+                    serverTestStatus = null
+                },
                 label = { Text("Optional HTTPS Cloud AI Server URL") },
-                placeholder = { Text("Not required — leave blank for offline-only") },
+                placeholder = { Text("e.g. https://your-server.example.com") },
+                supportingText = if (showEndpointError) {
+                    { Text("Must start with https:// and contain a valid host (no http:// or spaces).") }
+                } else {
+                    { Text("Leave blank for offline-only operation.") }
+                },
+                isError = showEndpointError,
                 singleLine = true,
                 enabled = mode == AiExecutionMode.PREFER_CLOUD_OFFLOAD,
                 modifier = Modifier.fillMaxWidth()
             )
-            Button(onClick = {
-                onSaveSettings(mode, endpoint)
-                savedNotice = true
-            }) {
-                Text("Save Settings")
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(
+                    enabled = !showEndpointError,
+                    onClick = {
+                        val normalized = if (endpointTrimmed.isEmpty()) "" else CloudAiContract.normalizeBaseUrl(endpointTrimmed).orEmpty()
+                        endpoint = normalized
+                        onSaveSettings(mode, normalized)
+                        savedNotice = true
+                    }
+                ) {
+                    Text("Save Settings")
+                }
+                OutlinedButton(
+                    enabled = mode == AiExecutionMode.PREFER_CLOUD_OFFLOAD && !isTestingServer && endpointTrimmed.isNotEmpty() && !showEndpointError,
+                    onClick = {
+                        isTestingServer = true
+                        serverTestStatus = null
+                        scope.launch {
+                            when (val result = cloudProvider.testConnection(endpointTrimmed)) {
+                                is CloudConnectionResult.Reachable -> {
+                                    serverTestError = false
+                                    serverTestStatus = result.message
+                                }
+                                is CloudConnectionResult.InvalidUrl -> {
+                                    serverTestError = true
+                                    serverTestStatus = result.reason
+                                }
+                                is CloudConnectionResult.Unreachable -> {
+                                    serverTestError = true
+                                    serverTestStatus = result.reason
+                                }
+                            }
+                            isTestingServer = false
+                        }
+                    }
+                ) {
+                    if (isTestingServer) {
+                        CircularProgressIndicator(strokeWidth = 2.dp, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text("Testing...")
+                    } else {
+                        Text("Test Server")
+                    }
+                }
             }
             if (savedNotice) {
                 Text("Settings saved locally.", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+            }
+            if (serverTestStatus != null) {
+                Text(
+                    serverTestStatus.orEmpty(),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = if (serverTestError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
+                )
             }
 
             HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))

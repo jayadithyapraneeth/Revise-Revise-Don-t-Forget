@@ -37,17 +37,16 @@
   - Removed manual user rescheduling to match original `AddAndRetrieveTopic.updateScheduleIfNotCovered()` rule (uncompleted stages advance automatically as Overdue only).
   - Fixed `FullScreenImageViewerDialog` swipe blocking so images swipe cleanly at `1x` zoom and when panning past image edges while zoomed (plus double-tap zoom).
 
-### Stage 5 — On-Device GGUF Engine Hardening *(Implemented — ready to test on emulator)*
-- Resolved the original `LlamaAndroid` vs `llamacpp-kotlin` mismatch by standardizing on one target binding: `io.github.ljcamargo:llamacpp-kotlin:0.5.3` (kept behind `GgufRuntimeBridge` until native AAR integration is opted in).
-- Added `LocalModelCatalog` (pure Kotlin HTTPS, GGUF magic header, optional SHA-256, free-space headroom, filename sanitization, 64-bit ABI support, and Qwen/Gemma prompt-builder helpers) + `LocalModelCatalogTest.kt`.
-- Added `LocalModelManager` for offline SAF `.gguf` import (streaming copy + SHA-256 digest + magic-byte check + safe delete).
-- Added `ModelDownloadWorker` (OkHttp `4.12.0` + WorkManager `dataSync` foreground service, HTTPS-only, live progress bar, cooperative cancellation, partial `.tmp` cleanup, GGUF magic + optional SHA-256 check).
-- Added dedicated `"model_downloads"` notification channel in `NotificationHelper` and an **On-Device AI Model (Offline)** management card in `SettingsScreen`.
-- Kept AI summaries strictly non-destructive (never overwriting user notes).
+### Stage 5 — On-Device GGUF Engine Hardening *(Verified on emulator)*
+- Image viewer zooming/swiping, fixed no-manual-reschedule rule, offline `.gguf` SAF import (model name + size readout), and all JVM unit tests (`LocalModelCatalogTest`, `RevisionScheduleCalculatorTest`, `LocalBackupManagerTest`) verified passing on emulator/Android Studio.
+- Single runtime target (`io.github.ljcamargo:llamacpp-kotlin:0.5.3`) remains cleanly staged behind `GgufRuntimeBridge` until native AAR integration is opted in.
 
-### Stage 6 — Optional Remote Cloud AI Offload (When Server Exists)
-- Implement HTTP client inside `RemoteCloudAiProvider` (configured by user in Settings with HTTPS enforcement, timeout, and automatic fallback to local on-device AI or graceful "offline" message).
-- Keep zero API keys or hardcoded server URLs in source control.
+### Stage 6 — Optional Remote Cloud AI Offload *(Implemented — ready to test on emulator)*
+- Added pure Kotlin `CloudAiContract` (HTTPS-only URL normalization, no credentials/cleartext, `/v1/summarize` + `/health` endpoints, JSON request/response validation, length caps) + `CloudAiContractTest.kt`.
+- Replaced the stub provider with a real OkHttp `RemoteCloudAiProvider` (strict timeouts, redirects disabled, 256 KB response limit, non-destructive read-only summaries, and `testConnection()` health check).
+- Updated `AiInferenceCoordinator` so `LOCAL_ONLY` never touches the network and `PREFER_CLOUD_OFFLOAD` falls back automatically to offline mode with an explicit reason if the server is unconfigured, offline, or returns an error.
+- Updated `SettingsScreen` (inline HTTPS validation + **Test Server** button + local-first clarity) and `ReadTopicScreen` (loading spinner + summary source readout).
+- Zero API keys, zero hardcoded server URLs, and zero Firebase/user auth required.
 
 ### Stage 7 — Release Quality & Verification
 - Instrumented Compose UI tests, widget tests, background WorkManager tests, R8/ProGuard release rules, and battery/Doze checks across API 26–35.

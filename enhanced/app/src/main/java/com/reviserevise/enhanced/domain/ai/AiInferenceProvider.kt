@@ -27,7 +27,7 @@ data class LocalModelSnapshot(
  * Abstraction separating AI summarization from the underlying execution target.
  *
  * - Primary (default): [LocalGgufAiProvider] — offline on-device inference (no internet required).
- * - Optional (future): [OptionalCloudAiProvider] — stateless HTTP offload to a high-compute
+ * - Optional: `RemoteCloudAiProvider` — stateless HTTPS compute offload to a higher-compute
  *   server for users with internet access who want lower latency than a budget phone.
  *   No cloud server is deployed or hardcoded yet, and no user account/Firebase auth is required.
  */
@@ -99,36 +99,10 @@ class LocalGgufAiProvider(
 }
 
 /**
- * Optional future remote server provider for lower-latency AI compute offload.
- * Disabled by default; never stores hardcoded server URLs, credentials, or Firebase auth.
- */
-class OptionalCloudAiProvider(
-    private val serverEndpointProvider: () -> String?
-) : AiInferenceProvider {
-    override val name: String = "Optional Cloud AI Server"
-
-    override suspend fun isAvailable(): Boolean {
-        val url = serverEndpointProvider()?.trim().orEmpty()
-        return LocalModelCatalog.isValidHttpsUrl(url)
-    }
-
-    override suspend fun summarize(title: String, bulletPoints: String): AiInferenceOutcome {
-        val url = serverEndpointProvider()?.trim().orEmpty()
-        if (!LocalModelCatalog.isValidHttpsUrl(url)) {
-            return AiInferenceOutcome.Unavailable(
-                "No valid HTTPS Cloud AI server is configured."
-            )
-        }
-        // Stage 6 will plug in an OkHttp HTTPS client with strict timeouts and JSON validation.
-        return AiInferenceOutcome.Unavailable(
-            "Cloud AI offload endpoint is configured, but the remote client will be enabled in Stage 6 once a server is deployed."
-        )
-    }
-}
-
-/**
- * Offline-first coordinator: honors [AiExecutionMode] and automatically falls back
- * to on-device inference if cloud offload is unconfigured, offline, or fails.
+ * Offline-first coordinator:
+ * - In [AiExecutionMode.LOCAL_ONLY] (default), never touches the network.
+ * - In [AiExecutionMode.PREFER_CLOUD_OFFLOAD], tries the optional HTTPS server only if configured,
+ *   and automatically falls back to [localProvider] with an explicit reason if the server fails.
  */
 class AiInferenceCoordinator(
     private val localProvider: AiInferenceProvider,
@@ -139,10 +113,43 @@ class AiInferenceCoordinator(
         bulletPoints: String,
         mode: AiExecutionMode
     ): AiInferenceOutcome {
-        if (mode == AiExecutionMode.PREFER_CLOUD_OFFLOAD && cloudProvider.isAvailable()) {
-            val cloudResult = cloudProvider.summarize(title, bulletPoints)
-            if (cloudResult is AiInferenceOutcome.Success) return cloudResult
+        if (mode == AiExecutionMode.PREFER_CLOUD_OFFLOAD) {
+            if (!cloudProvider.isAvailable()) {
+                return prependFallbackNotice(
+                    cloudReason = "no valid HTTPS cloud server configured",
+                    fallback = localProvider.summarize(title, bulletPoints)
+                )
+            }
+            return when (val cloudOutcome = cloudProvider.summarize(title, bulletPoints)) {
+                is AiInferenceOutcome.Success -> cloudOutcome
+                is AiInferenceOutcome.Unavailable -> prependFallbackNotice(
+                    cloudReason = cloudOutcome.reason,
+                    fallback = localProvider.summarize(title, bulletPoints)
+                )
+                is AiInferenceOutcome.Error -> prependFallbackNotice(
+                    cloudReason = cloudOutcome.message,
+                    fallback = localProvider.summarize(title, bulletPoints)
+                )
+            }
         }
         return localProvider.summarize(title, bulletPoints)
+    }
+
+    private fun prependFallbackNotice(
+        cloudReason: String,
+        fallback: AiInferenceOutcome
+    ): AiInferenceOutcome {
+        val notice = "Cloud offload unavailable ($cloudReason) — switched to offline mode."
+        return when (fallback) {
+            is AiInferenceOutcome.Success -> AiInferenceOutcome.Success(
+                fallback.result.copy(source = "${fallback.result.source} (offline fallback)")
+            )
+            is AiInferenceOutcome.Unavailable -> AiInferenceOutcome.Unavailable(
+                "$notice\n\n${fallback.reason}"
+            )
+            is AiInferenceOutcome.Error -> AiInferenceOutcome.Error(
+                "$notice\n\n${fallback.message}"
+            )
+        }
     }
 }

@@ -170,6 +170,7 @@ fun AppNavHost(app: MindReminderApp) {
                 currentEndpoint = app.getOptionalCloudEndpoint().orEmpty(),
                 deletedCount = deletedTopics.size,
                 modelManager = app.modelManager,
+                cloudProvider = app.cloudProvider,
                 onBack = { navController.popBackStack() },
                 onOpenDeleted = { navController.navigate(Routes.DELETED) },
                 onSaveSettings = { mode, endpoint ->
