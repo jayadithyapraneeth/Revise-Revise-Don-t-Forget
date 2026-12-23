@@ -1,6 +1,7 @@
 package com.reviserevise.enhanced.background
 
 import android.Manifest
+import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
@@ -15,25 +16,51 @@ import com.reviserevise.enhanced.MainActivity
 import com.reviserevise.enhanced.R
 
 /**
- * Uses ONE consistent notification channel ("revision_reminders"), fixing the original MVP's
- * mismatched "revision_channel" vs "REVISION-REMAINDER" bug.
+ * Uses dedicated, consistent notification channels:
+ * - "revision_reminders" for daily spaced-repetition digests
+ * - "model_downloads" for foreground on-device GGUF model downloads
  */
 object NotificationHelper {
     const val CHANNEL_ID = "revision_reminders"
+    const val MODEL_CHANNEL_ID = "model_downloads"
     private const val NOTIFICATION_ID = 2001
 
     fun createChannel(context: Context) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            val channel = NotificationChannel(
+            val manager = context.getSystemService(NotificationManager::class.java) ?: return
+            val reminderChannel = NotificationChannel(
                 CHANNEL_ID,
                 context.getString(R.string.notification_channel_name),
                 NotificationManager.IMPORTANCE_DEFAULT
             ).apply {
                 description = context.getString(R.string.notification_channel_description)
             }
-            val manager = context.getSystemService(NotificationManager::class.java)
-            manager?.createNotificationChannel(channel)
+            val downloadChannel = NotificationChannel(
+                MODEL_CHANNEL_ID,
+                "Model Downloads",
+                NotificationManager.IMPORTANCE_LOW
+            ).apply {
+                description = "Shows progress while downloading an optional local AI model."
+            }
+            manager.createNotificationChannel(reminderChannel)
+            manager.createNotificationChannel(downloadChannel)
         }
+    }
+
+    fun buildModelDownloadNotification(
+        context: Context,
+        title: String,
+        progressPercent: Int,
+        indeterminate: Boolean = false
+    ): Notification {
+        val builder = NotificationCompat.Builder(context, MODEL_CHANNEL_ID)
+            .setSmallIcon(android.R.drawable.stat_sys_download)
+            .setContentTitle(title)
+            .setContentText(if (indeterminate) "Preparing download..." else "$progressPercent% downloaded")
+            .setOngoing(true)
+            .setOnlyAlertOnce(true)
+            .setProgress(100, progressPercent.coerceIn(0, 100), indeterminate)
+        return builder.build()
     }
 
     fun showDailyDigest(context: Context, dueCount: Int, overdueCount: Int, titles: List<String>) {

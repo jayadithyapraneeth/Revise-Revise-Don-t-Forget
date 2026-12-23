@@ -288,32 +288,6 @@ class TopicRepository(
         return stage
     }
 
-    suspend fun rescheduleStage(
-        topicId: String,
-        stage: RevisionStage,
-        newDate: LocalDate,
-        today: LocalDate = LocalDate.now()
-    ): Boolean {
-        val current = scheduleDao.getByTopicId(topicId)?.toDomain() ?: return false
-        val updated = when (stage) {
-            RevisionStage.FIRST -> {
-                if (current.firstStatus == RevisionStatus.COMPLETED) return false
-                current.copy(firstDate = newDate, firstStatus = RevisionStatus.SCHEDULED)
-            }
-            RevisionStage.SECOND -> {
-                if (current.secondStatus == RevisionStatus.COMPLETED) return false
-                current.copy(secondDate = newDate, secondStatus = RevisionStatus.SCHEDULED)
-            }
-            RevisionStage.THIRD -> {
-                if (current.thirdStatus == RevisionStatus.COMPLETED) return false
-                current.copy(thirdDate = newDate, thirdStatus = RevisionStatus.SCHEDULED)
-            }
-        }
-        scheduleDao.upsert(updated.toEntity())
-        refreshOverdueStatuses(today)
-        return true
-    }
-
     private fun computeHash(title: String, bulletPoints: String): Int {
         return "$title\u0000$bulletPoints".hashCode()
     }

@@ -129,12 +129,6 @@ fun AppNavHost(app: MindReminderApp) {
                         app.repository.completeNextRevision(topicId, today)
                         RevisionWidgetProvider.refreshAll(app)
                     }
-                },
-                onReschedule = { stage, newDate ->
-                    scope.launch {
-                        app.repository.rescheduleStage(topicId, stage, newDate, today)
-                        RevisionWidgetProvider.refreshAll(app)
-                    }
                 }
             )
         }
@@ -175,6 +169,7 @@ fun AppNavHost(app: MindReminderApp) {
                 currentMode = app.getAiExecutionMode(),
                 currentEndpoint = app.getOptionalCloudEndpoint().orEmpty(),
                 deletedCount = deletedTopics.size,
+                modelManager = app.modelManager,
                 onBack = { navController.popBackStack() },
                 onOpenDeleted = { navController.navigate(Routes.DELETED) },
                 onSaveSettings = { mode, endpoint ->

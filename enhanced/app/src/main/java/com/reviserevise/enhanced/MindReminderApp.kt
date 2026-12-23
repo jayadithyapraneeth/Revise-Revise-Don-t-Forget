@@ -4,6 +4,7 @@ import android.app.Application
 import android.content.Context
 import com.reviserevise.enhanced.background.DailyRevisionWorker
 import com.reviserevise.enhanced.background.NotificationHelper
+import com.reviserevise.enhanced.data.ai.LocalModelManager
 import com.reviserevise.enhanced.data.local.EnhancedRevisionDatabase
 import com.reviserevise.enhanced.data.media.TopicImageStore
 import com.reviserevise.enhanced.data.repository.TopicRepository
@@ -11,7 +12,6 @@ import com.reviserevise.enhanced.domain.ai.AiInferenceCoordinator
 import com.reviserevise.enhanced.domain.ai.LocalGgufAiProvider
 import com.reviserevise.enhanced.domain.ai.OptionalCloudAiProvider
 import com.reviserevise.enhanced.domain.model.AiExecutionMode
-import java.io.File
 
 class MindReminderApp : Application() {
 
@@ -24,6 +24,9 @@ class MindReminderApp : Application() {
     lateinit var imageStore: TopicImageStore
         private set
 
+    lateinit var modelManager: LocalModelManager
+        private set
+
     lateinit var aiCoordinator: AiInferenceCoordinator
         private set
 
@@ -34,8 +37,9 @@ class MindReminderApp : Application() {
         database = EnhancedRevisionDatabase.getInstance(this)
         repository = TopicRepository(database)
         imageStore = TopicImageStore(this)
+        modelManager = LocalModelManager(this)
 
-        val localProvider = LocalGgufAiProvider(modelExists = ::hasInstalledLocalModel)
+        val localProvider = LocalGgufAiProvider(snapshotProvider = modelManager::getSnapshot)
         val cloudProvider = OptionalCloudAiProvider(serverEndpointProvider = ::getOptionalCloudEndpoint)
         aiCoordinator = AiInferenceCoordinator(localProvider, cloudProvider)
 
@@ -57,12 +61,6 @@ class MindReminderApp : Application() {
 
     fun setOptionalCloudEndpoint(endpoint: String) {
         prefs.edit().putString(KEY_CLOUD_ENDPOINT, endpoint.trim().ifEmpty { null }).apply()
-    }
-
-    private fun hasInstalledLocalModel(): Boolean {
-        val modelDir = File(filesDir, "models")
-        if (!modelDir.exists() || !modelDir.isDirectory) return false
-        return modelDir.listFiles()?.any { it.extension.equals("gguf", ignoreCase = true) && it.length() > 0 } == true
     }
 
     companion object {

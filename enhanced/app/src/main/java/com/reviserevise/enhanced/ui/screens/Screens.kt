@@ -26,10 +26,11 @@ import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.AddPhotoAlternate
 import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.DeleteOutline
+import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.FolderOpen
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.List
 import androidx.compose.material.icons.filled.MenuBook
@@ -42,14 +43,13 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DatePicker
-import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -58,9 +58,11 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -75,6 +77,11 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.work.WorkInfo
+import androidx.work.WorkManager
+import com.reviserevise.enhanced.background.ModelDownloadWorker
+import com.reviserevise.enhanced.data.ai.ImportModelResult
+import com.reviserevise.enhanced.data.ai.LocalModelManager
 import com.reviserevise.enhanced.data.local.DeletedTopicEntity
 import com.reviserevise.enhanced.data.local.RevisionHistoryEntity
 import com.reviserevise.enhanced.data.media.ImportImageResult
@@ -82,6 +89,7 @@ import com.reviserevise.enhanced.data.media.TopicImageStore
 import com.reviserevise.enhanced.data.repository.SaveTopicResult
 import com.reviserevise.enhanced.domain.ai.AiInferenceCoordinator
 import com.reviserevise.enhanced.domain.ai.AiInferenceOutcome
+import com.reviserevise.enhanced.domain.ai.LocalModelCatalog
 import com.reviserevise.enhanced.domain.model.AiExecutionMode
 import com.reviserevise.enhanced.domain.model.RevisionStage
 import com.reviserevise.enhanced.domain.model.RevisionStatus
@@ -96,7 +104,6 @@ import kotlinx.coroutines.withContext
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
-import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 
 private val displayDateFmt = DateTimeFormatter.ofPattern("dd MMM yyyy")
@@ -784,13 +791,11 @@ fun ReadTopicScreen(
     aiMode: AiExecutionMode,
     onBack: () -> Unit,
     onEdit: () -> Unit,
-    onComplete: () -> Unit,
-    onReschedule: (RevisionStage, LocalDate) -> Unit
+    onComplete: () -> Unit
 ) {
     val scope = rememberCoroutineScope()
     var aiMessage by remember { mutableStateOf<String?>(null) }
     var viewerIndex by remember { mutableStateOf<Int?>(null) }
-    var rescheduleTarget by remember { mutableStateOf<Pair<RevisionStage, LocalDate>?>(null) }
 
     Scaffold(
         topBar = {
@@ -847,7 +852,7 @@ fun ReadTopicScreen(
             if (item.imagePaths.isNotEmpty()) {
                 item {
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text("Attached Images (tap to zoom)", style = MaterialTheme.typography.labelLarge)
+                        Text("Attached Images (tap to view, swipe to switch)", style = MaterialTheme.typography.labelLarge)
                         TopicImageStrip(
                             imagePaths = item.imagePaths,
                             imageStore = imageStore,
@@ -870,20 +875,22 @@ fun ReadTopicScreen(
                         ScheduleStageRow(
                             label = "Day 3 (+2)",
                             date = item.schedule.firstDate,
-                            status = item.schedule.firstStatus,
-                            onReschedule = { rescheduleTarget = RevisionStage.FIRST to item.schedule.firstDate }
+                            status = item.schedule.firstStatus
                         )
                         ScheduleStageRow(
                             label = "Day 7 (+6)",
                             date = item.schedule.secondDate,
-                            status = item.schedule.secondStatus,
-                            onReschedule = { rescheduleTarget = RevisionStage.SECOND to item.schedule.secondDate }
+                            status = item.schedule.secondStatus
                         )
                         ScheduleStageRow(
                             label = "Day 14 (+13)",
                             date = item.schedule.thirdDate,
-                            status = item.schedule.thirdStatus,
-                            onReschedule = { rescheduleTarget = RevisionStage.THIRD to item.schedule.thirdDate }
+                            status = item.schedule.thirdStatus
+                        )
+                        Text(
+                            "Fixed schedule: uncompleted stages roll over automatically as Overdue until revised.",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                 }
@@ -951,35 +958,6 @@ fun ReadTopicScreen(
         }
     }
 
-    rescheduleTarget?.let { (stage, currentDate) ->
-        val initialMillis = remember(stage, currentDate) {
-            currentDate.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
-        }
-        val datePickerState = rememberDatePickerState(initialSelectedDateMillis = initialMillis)
-        DatePickerDialog(
-            onDismissRequest = { rescheduleTarget = null },
-            confirmButton = {
-                TextButton(onClick = {
-                    val millis = datePickerState.selectedDateMillis
-                    if (millis != null) {
-                        val pickedDate = Instant.ofEpochMilli(millis).atZone(ZoneOffset.UTC).toLocalDate()
-                        onReschedule(stage, pickedDate)
-                    }
-                    rescheduleTarget = null
-                }) {
-                    Text("Save Date")
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { rescheduleTarget = null }) {
-                    Text("Cancel")
-                }
-            }
-        ) {
-            DatePicker(state = datePickerState)
-        }
-    }
-
     if (item != null && viewerIndex != null) {
         FullScreenImageViewerDialog(
             imagePaths = item.imagePaths,
@@ -995,8 +973,7 @@ fun ReadTopicScreen(
 private fun ScheduleStageRow(
     label: String,
     date: LocalDate,
-    status: RevisionStatus,
-    onReschedule: () -> Unit
+    status: RevisionStatus
 ) {
     val statusText = when (status) {
         RevisionStatus.COMPLETED -> "Completed"
@@ -1010,26 +987,19 @@ private fun ScheduleStageRow(
     }
     Row(
         modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = "$label: ${date.format(displayDateFmt)}",
-                style = MaterialTheme.typography.bodyMedium
-            )
-            Text(
-                text = statusText,
-                style = MaterialTheme.typography.labelSmall,
-                color = statusColor
-            )
-        }
-        if (status != RevisionStatus.COMPLETED) {
-            TextButton(onClick = onReschedule) {
-                Icon(Icons.Default.DateRange, contentDescription = null, modifier = Modifier.size(16.dp))
-                Spacer(Modifier.width(4.dp))
-                Text("Reschedule")
-            }
-        }
+        Text(
+            text = "$label: ${date.format(displayDateFmt)}",
+            style = MaterialTheme.typography.bodyMedium
+        )
+        Text(
+            text = statusText,
+            style = MaterialTheme.typography.labelSmall,
+            fontWeight = FontWeight.SemiBold,
+            color = statusColor
+        )
     }
 }
 
@@ -1212,6 +1182,7 @@ fun SettingsScreen(
     currentMode: AiExecutionMode,
     currentEndpoint: String,
     deletedCount: Int,
+    modelManager: LocalModelManager,
     onBack: () -> Unit,
     onOpenDeleted: () -> Unit,
     onSaveSettings: (AiExecutionMode, String) -> Unit,
@@ -1224,6 +1195,62 @@ fun SettingsScreen(
     var endpoint by remember { mutableStateOf(currentEndpoint) }
     var savedNotice by remember { mutableStateOf(false) }
     var backupStatus by remember { mutableStateOf<String?>(null) }
+
+    var installedModels by remember { mutableStateOf(modelManager.getInstalledModels()) }
+    var freeBytes by remember { mutableStateOf(modelManager.availableStorageBytes()) }
+    val abiSupported = remember { modelManager.isAbiSupported() }
+    var modelStatus by remember { mutableStateOf<String?>(null) }
+    var isImportingModel by remember { mutableStateOf(false) }
+    var importProgress by remember { mutableIntStateOf(0) }
+    var pendingDeleteModel by remember { mutableStateOf<String?>(null) }
+
+    val workInfos by remember(context) {
+        WorkManager.getInstance(context).getWorkInfosForUniqueWorkFlow(ModelDownloadWorker.UNIQUE_WORK_NAME)
+    }.collectAsState(initial = emptyList())
+    val activeDownload = workInfos.firstOrNull {
+        it.state == WorkInfo.State.RUNNING || it.state == WorkInfo.State.ENQUEUED
+    }
+    val latestDownload = workInfos.firstOrNull()
+
+    LaunchedEffect(latestDownload?.state) {
+        when (latestDownload?.state) {
+            WorkInfo.State.SUCCEEDED -> {
+                installedModels = modelManager.getInstalledModels()
+                freeBytes = modelManager.availableStorageBytes()
+                val name = latestDownload.outputData.getString(ModelDownloadWorker.KEY_FILE_NAME) ?: "model"
+                modelStatus = "Downloaded and verified \"$name\"."
+            }
+            WorkInfo.State.FAILED -> {
+                modelStatus = latestDownload.outputData.getString(ModelDownloadWorker.KEY_ERROR)
+                    ?: "Model download failed."
+            }
+            WorkInfo.State.CANCELLED -> {
+                modelStatus = "Model download cancelled."
+            }
+            else -> Unit
+        }
+    }
+
+    val modelPickerLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) {
+            isImportingModel = true
+            importProgress = 0
+            modelStatus = "Importing and verifying GGUF file..."
+            scope.launch {
+                when (val res = modelManager.importFromUri(uri) { pct -> importProgress = pct }) {
+                    is ImportModelResult.Success -> {
+                        installedModels = modelManager.getInstalledModels()
+                        freeBytes = modelManager.availableStorageBytes()
+                        modelStatus = "Imported \"${res.model.fileName}\" (${LocalModelCatalog.formatBytes(res.model.sizeBytes)}). GGUF header verified locally."
+                    }
+                    is ImportModelResult.Error -> modelStatus = res.reason
+                }
+                isImportingModel = false
+            }
+        }
+    }
 
     val exportLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument("application/json")
@@ -1283,6 +1310,100 @@ fun SettingsScreen(
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
+            Text("On-Device AI Model (Offline)", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+            Card(modifier = Modifier.fillMaxWidth()) {
+                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        text = if (abiSupported) "Device compatible (64-bit CPU detected)"
+                        else "Incompatible CPU (32-bit only — on-device GGUF requires 64-bit)",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = if (abiSupported) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error
+                    )
+                    Text(
+                        text = "Free storage: ${LocalModelCatalog.formatBytes(freeBytes)} • Runtime target: ${LocalModelCatalog.CHOSEN_RUNTIME_COORDINATE}",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    if (installedModels.isEmpty()) {
+                        Text("No local GGUF model installed yet.", style = MaterialTheme.typography.bodySmall)
+                    } else {
+                        installedModels.forEach { model ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(model.fileName, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+                                    Text(
+                                        "${LocalModelCatalog.formatBytes(model.sizeBytes)} • ${if (model.isValidGgufHeader) "Valid GGUF header" else "Invalid header"}",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = if (model.isValidGgufHeader) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error
+                                    )
+                                }
+                                IconButton(onClick = { pendingDeleteModel = model.fileName }) {
+                                    Icon(Icons.Default.Delete, contentDescription = "Delete model ${model.fileName}")
+                                }
+                            }
+                        }
+                    }
+
+                    if (activeDownload != null) {
+                        val pct = activeDownload.progress.getInt(ModelDownloadWorker.KEY_PROGRESS, 0)
+                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text("Downloading starter model... $pct%", style = MaterialTheme.typography.labelMedium)
+                            LinearProgressIndicator(
+                                progress = { (pct / 100f).coerceIn(0f, 1f) },
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                            OutlinedButton(onClick = { ModelDownloadWorker.cancel(context) }) {
+                                Text("Cancel Download")
+                            }
+                        }
+                    } else if (isImportingModel) {
+                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text("Importing GGUF file... $importProgress%", style = MaterialTheme.typography.labelMedium)
+                            LinearProgressIndicator(
+                                progress = { (importProgress / 100f).coerceIn(0f, 1f) },
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                        }
+                    } else {
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Button(
+                                enabled = abiSupported,
+                                onClick = {
+                                    modelStatus = "Starting HTTPS download for ${LocalModelCatalog.starterModel.displayName}..."
+                                    ModelDownloadWorker.enqueue(context, LocalModelCatalog.starterModel)
+                                }
+                            ) {
+                                Icon(Icons.Default.Download, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Spacer(Modifier.width(6.dp))
+                                Text("Download")
+                            }
+                            OutlinedButton(
+                                enabled = abiSupported,
+                                onClick = { modelPickerLauncher.launch(arrayOf("*/*")) }
+                            ) {
+                                Icon(Icons.Default.FolderOpen, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Spacer(Modifier.width(6.dp))
+                                Text("Import .gguf")
+                            }
+                        }
+                    }
+
+                    if (modelStatus != null) {
+                        Text(modelStatus.orEmpty(), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+                    }
+                    Text(
+                        "AI summaries are strictly read-only and never overwrite your saved notes.",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+
+            HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
+
             Text("AI Processing Mode (Local-First)", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.clickable { mode = AiExecutionMode.LOCAL_ONLY }) {
                 RadioButton(selected = mode == AiExecutionMode.LOCAL_ONLY, onClick = { mode = AiExecutionMode.LOCAL_ONLY })
@@ -1343,5 +1464,29 @@ fun SettingsScreen(
                 Text(if (deletedCount > 0) "Deleted Topics ($deletedCount)" else "Deleted Topics")
             }
         }
+    }
+
+    pendingDeleteModel?.let { fileName ->
+        AlertDialog(
+            onDismissRequest = { pendingDeleteModel = null },
+            title = { Text("Delete local model?") },
+            text = { Text("Remove \"$fileName\" from app storage to free up space? Your topics and notes will not be affected.") },
+            confirmButton = {
+                Button(onClick = {
+                    scope.launch {
+                        modelManager.deleteModel(fileName)
+                        installedModels = modelManager.getInstalledModels()
+                        freeBytes = modelManager.availableStorageBytes()
+                        modelStatus = "Deleted \"$fileName\"."
+                    }
+                    pendingDeleteModel = null
+                }) {
+                    Text("Delete")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingDeleteModel = null }) { Text("Cancel") }
+            }
+        )
     }
 }

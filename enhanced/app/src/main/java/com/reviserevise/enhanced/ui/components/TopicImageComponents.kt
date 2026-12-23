@@ -4,7 +4,11 @@ import android.graphics.Bitmap
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectTransformGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.calculatePan
+import androidx.compose.foundation.gestures.calculateZoom
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
@@ -27,6 +31,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -41,11 +46,15 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.positionChanged
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.reviserevise.enhanced.data.media.TopicImageStore
+import kotlin.math.abs
 
 @Composable
 fun TopicImageStrip(
@@ -113,7 +122,12 @@ fun TopicImageStrip(
 }
 
 /**
- * Full-screen pinch-to-zoom image pager using file paths directly (no Fragment Bundle Bitmaps).
+ * Full-screen pinch-to-zoom, double-tap zoom, and swipeable image pager using file paths directly
+ * (no Fragment Bundle Bitmaps).
+ *
+ * Gesture fix: at 1x zoom, single-finger horizontal drags are NOT consumed so HorizontalPager
+ * can swipe freely. When zoomed in, panning stops at image edges and hands further horizontal
+ * drag back to HorizontalPager to switch images naturally.
  */
 @Composable
 fun FullScreenImageViewerDialog(
@@ -146,15 +160,77 @@ fun FullScreenImageViewerDialog(
                 }
                 var scale by remember(page) { mutableFloatStateOf(1f) }
                 var offset by remember(page) { mutableStateOf(Offset.Zero) }
+                var containerSize by remember(page) { mutableStateOf(IntSize.Zero) }
+
+                // Reset zoom/pan when user swipes to another page so returning always starts clean.
+                LaunchedEffect(pagerState.currentPage) {
+                    if (pagerState.currentPage != page) {
+                        scale = 1f
+                        offset = Offset.Zero
+                    }
+                }
 
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
+                        .onSizeChanged { containerSize = it }
                         .pointerInput(page) {
-                            detectTransformGestures { _, pan, zoom, _ ->
-                                val newScale = (scale * zoom).coerceIn(1f, 4f)
-                                scale = newScale
-                                offset = if (newScale > 1f) offset + pan else Offset.Zero
+                            detectTapGestures(
+                                onDoubleTap = {
+                                    if (scale > 1.05f) {
+                                        scale = 1f
+                                        offset = Offset.Zero
+                                    } else {
+                                        scale = 2.5f
+                                    }
+                                }
+                            )
+                        }
+                        .pointerInput(page) {
+                            awaitEachGesture {
+                                awaitFirstDown(requireUnconsumed = false)
+                                do {
+                                    val event = awaitPointerEvent()
+                                    val activePointers = event.changes.count { it.pressed }
+                                    val zoomChange = event.calculateZoom()
+                                    val panChange = event.calculatePan()
+
+                                    val isPinching = activePointers >= 2 || abs(zoomChange - 1f) > 0.001f
+
+                                    if (isPinching) {
+                                        val newScale = (scale * zoomChange).coerceIn(1f, 4f)
+                                        val maxX = ((containerSize.width * (newScale - 1f)) / 2f).coerceAtLeast(0f)
+                                        val maxY = ((containerSize.height * (newScale - 1f)) / 2f).coerceAtLeast(0f)
+                                        val rawOffset = if (newScale > 1.01f) offset + panChange else Offset.Zero
+                                        scale = newScale
+                                        offset = Offset(
+                                            x = rawOffset.x.coerceIn(-maxX, maxX),
+                                            y = rawOffset.y.coerceIn(-maxY, maxY)
+                                        )
+                                        event.changes.forEach { change ->
+                                            if (change.positionChanged()) change.consume()
+                                        }
+                                    } else if (scale > 1.01f) {
+                                        val maxX = ((containerSize.width * (scale - 1f)) / 2f).coerceAtLeast(0f)
+                                        val maxY = ((containerSize.height * (scale - 1f)) / 2f).coerceAtLeast(0f)
+                                        val targetX = offset.x + panChange.x
+                                        val targetY = offset.y + panChange.y
+                                        val clampedX = targetX.coerceIn(-maxX, maxX)
+                                        val clampedY = targetY.coerceIn(-maxY, maxY)
+                                        val canPanHorizontally = abs(clampedX - offset.x) > 0.5f
+                                        val canPanVertically = abs(clampedY - offset.y) > 0.5f
+                                        val isMostlyHorizontal = abs(panChange.x) > abs(panChange.y)
+
+                                        if (canPanHorizontally || (!isMostlyHorizontal && canPanVertically)) {
+                                            offset = Offset(clampedX, clampedY)
+                                            event.changes.forEach { change ->
+                                                if (change.positionChanged()) change.consume()
+                                            }
+                                        }
+                                        // Otherwise leave horizontal drag unconsumed so HorizontalPager switches pages.
+                                    }
+                                    // At 1x zoom with a single finger, leave drag unconsumed for HorizontalPager swiping.
+                                } while (event.changes.any { it.pressed })
                             }
                         },
                     contentAlignment = Alignment.Center
@@ -163,7 +239,7 @@ fun FullScreenImageViewerDialog(
                     if (decoded != null) {
                         Image(
                             bitmap = decoded.asImageBitmap(),
-                            contentDescription = "Zoomable image ${page + 1}",
+                            contentDescription = "Zoomable image ${page + 1} (swipe to switch, double-tap to zoom)",
                             contentScale = ContentScale.Fit,
                             modifier = Modifier
                                 .fillMaxSize()

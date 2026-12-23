@@ -39,4 +39,13 @@
 - Added `RevisionHistory` timeline and per-stage Material 3 `DatePickerDialog` rescheduling on `ReadTopicScreen` (refreshing overdue statuses and the home widget immediately).
 - Added pure `RevisionScheduleCalculator.stageLabel(...)` and `nextPendingDate(...)` helpers with matching JUnit coverage in `RevisionScheduleCalculatorTest.kt`.
 
+### Stage 5 — Rule & Swipe Fixes + On-Device GGUF Model Pipeline (`enhanced/`)
+- Removed manual user rescheduling from `ReadTopicScreen`, `AppNavHost`, and `TopicRepository` to honor the original MVP rule (`AddAndRetrieveTopic.updateScheduleIfNotCovered()`): schedules advance automatically only when a revision is missed.
+- Fixed `FullScreenImageViewerDialog` gesture handling (`awaitEachGesture`) so users can swipe cleanly between images at `1x` zoom and when panning past left/right edges while zoomed, plus added double-tap zoom (`1x` / `2.5x`) and automatic reset when switching pages.
+- Added OkHttp `4.12.0` and declared `FOREGROUND_SERVICE` / `FOREGROUND_SERVICE_DATA_SYNC` with WorkManager `SystemForegroundService` (`dataSync`) in `AndroidManifest.xml`.
+- Standardized on one target runtime binding (`io.github.ljcamargo:llamacpp-kotlin:0.5.3`) behind `GgufRuntimeBridge` in `AiInferenceProvider.kt`.
+- Added `LocalModelCatalog.kt` (HTTPS guard, GGUF magic header check, optional SHA-256 comparison, storage headroom check, filename sanitizer, 64-bit ABI support check, Qwen/Gemma prompt formatter) and `LocalModelCatalogTest.kt`.
+- Added `LocalModelManager.kt` (offline SAF `.gguf` import, validation, ABI/storage checks, safe deletion), `ModelDownloadWorker.kt` (OkHttp streaming progress, cooperative cancellation, verification), and `"model_downloads"` notification channel in `NotificationHelper.kt`.
+- Added the **On-Device AI Model (Offline)** section to `SettingsScreen` (device compatibility, free space, download/cancel with live progress bar, offline `.gguf` import, and delete confirmation).
+
 *(Note: Android Gradle compilation, emulator execution, and JUnit/Room tests must be run locally in Android Studio / CI, as this environment does not include the Android SDK or JDK.)*

@@ -31,17 +31,19 @@
 - Upgraded `LocalBackupManager` with strict JSON parsing/validation and wired Android SAF Export/Restore directly in `SettingsScreen` (local-first, zero cloud required).
 - Added `LocalBackupManagerTest` (JVM) and `DatabaseIntegrityTest` (Room in-memory instrumented tests — passed on emulator).
 
-### Stage 4 — Complete Core UX, Image Picker Fix & Revision History *(Implemented — ready to test on emulator)*
-- **Image Picker Fix:** Updated `TopicImageStore` to read the picked `Uri` stream once into a local temp file, fall back to `ImageDecoder` on API 28+ (for HEIC/WebP/emulator photos), apply all EXIF orientations, handle `renameTo` copy fallback, log errors, and return specific error messages via `ImportImageResult`. Added `isImportingImage` progress indicator and `rememberSaveable` draft retention in `AddTopicDialog` and `EditTopicScreen`.
-- **Home Screen Discovery:** Added a prominent **"Browse All Topics"** card (with total topic count) and a **"Recently Added"** section (up to 5 newest topics) directly on `DashboardScreen` so newly added topics are immediately easy to open.
-- **Sorting & Recovery:** Added `Newest` / `Oldest` / `Title A–Z` / `Next Due` sorting chips and Trash badge in `ManageTopicsScreen`, plus a new `DeletedTopicsScreen` (reachable from Manage Topics and Settings) to restore deleted notes or delete permanently. Added a Delete confirmation dialog in `EditTopicScreen`.
-- **History & Rescheduling:** Added a **Revision History** timeline and per-stage Material 3 `DatePickerDialog` **Reschedule** controls on `ReadTopicScreen`.
-- Next on your machine: re-run `enhanced/` on your emulator and verify image attachment, Home browsing/recently added, sorting, rescheduling, history timeline, and trash recovery.
+### Stage 4 — Complete Core UX, Image Picker Fix & Revision History *(Verified on emulator; follow-up fixes applied in Stage 5)*
+- Image attachment fix, Home **"Browse All Topics"** card, **"Recently Added"** section, and `ManageTopicsScreen` sorting chips verified working on emulator.
+- Follow-up corrections applied in Stage 5:
+  - Removed manual user rescheduling to match original `AddAndRetrieveTopic.updateScheduleIfNotCovered()` rule (uncompleted stages advance automatically as Overdue only).
+  - Fixed `FullScreenImageViewerDialog` swipe blocking so images swipe cleanly at `1x` zoom and when panning past image edges while zoomed (plus double-tap zoom).
 
-### Stage 5 — On-Device GGUF Engine Hardening
-- Pick **one** maintained `llama.cpp` Android binding (resolve the original `LlamaAndroid` vs `llamacpp-kotlin` mismatch).
-- Implement lifecycle-safe foreground `WorkManager` / `dataSync` service with OkHttp streaming progress, SHA-256 verification, free-space checks, clean cooperative cancellation, and unsupported-device fallbacks.
-- Keep AI summaries strictly non-destructive (never overwriting user notes).
+### Stage 5 — On-Device GGUF Engine Hardening *(Implemented — ready to test on emulator)*
+- Resolved the original `LlamaAndroid` vs `llamacpp-kotlin` mismatch by standardizing on one target binding: `io.github.ljcamargo:llamacpp-kotlin:0.5.3` (kept behind `GgufRuntimeBridge` until native AAR integration is opted in).
+- Added `LocalModelCatalog` (pure Kotlin HTTPS, GGUF magic header, optional SHA-256, free-space headroom, filename sanitization, 64-bit ABI support, and Qwen/Gemma prompt-builder helpers) + `LocalModelCatalogTest.kt`.
+- Added `LocalModelManager` for offline SAF `.gguf` import (streaming copy + SHA-256 digest + magic-byte check + safe delete).
+- Added `ModelDownloadWorker` (OkHttp `4.12.0` + WorkManager `dataSync` foreground service, HTTPS-only, live progress bar, cooperative cancellation, partial `.tmp` cleanup, GGUF magic + optional SHA-256 check).
+- Added dedicated `"model_downloads"` notification channel in `NotificationHelper` and an **On-Device AI Model (Offline)** management card in `SettingsScreen`.
+- Kept AI summaries strictly non-destructive (never overwriting user notes).
 
 ### Stage 6 — Optional Remote Cloud AI Offload (When Server Exists)
 - Implement HTTP client inside `RemoteCloudAiProvider` (configured by user in Settings with HTTPS enforcement, timeout, and automatic fallback to local on-device AI or graceful "offline" message).

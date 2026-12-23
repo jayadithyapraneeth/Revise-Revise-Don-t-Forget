@@ -16,6 +16,13 @@ sealed class AiInferenceOutcome {
     data class Error(val message: String) : AiInferenceOutcome()
 }
 
+data class LocalModelSnapshot(
+    val abiSupported: Boolean,
+    val installedModelName: String?,
+    val installedModelSizeBytes: Long,
+    val isValidGgufHeader: Boolean
+)
+
 /**
  * Abstraction separating AI summarization from the underlying execution target.
  *
@@ -31,27 +38,63 @@ interface AiInferenceProvider {
 }
 
 /**
- * Placeholder foundation for the local on-device GGUF engine.
- * In Stage 5, wire ONE maintained llama.cpp Android binding here (fixing the original
- * LlamaAndroid vs llamacpp-kotlin dependency mismatch) with cooperative cancellation
- * and a properly typed foreground worker.
+ * Contract for the single native llama.cpp runtime adapter (`io.github.ljcamargo:llamacpp-kotlin`).
+ * Keeps prompt formatting, lifecycle, cancellation, and error reporting cleanly decoupled from UI.
+ */
+interface GgufRuntimeBridge {
+    val isRuntimeLinked: Boolean
+    suspend fun generateSummary(
+        modelFileName: String,
+        prompt: String,
+        stopToken: String
+    ): AiInferenceOutcome
+}
+
+/**
+ * Default local on-device GGUF provider.
+ * Verifies device ABI support, model presence, and GGUF integrity before invoking [runtimeBridge].
+ * Summaries are strictly read-only/non-destructive and never overwrite saved user notes.
  */
 class LocalGgufAiProvider(
-    private val modelExists: () -> Boolean
+    private val snapshotProvider: () -> LocalModelSnapshot,
+    private val runtimeBridge: GgufRuntimeBridge? = null
 ) : AiInferenceProvider {
     override val name: String = "On-device GGUF"
 
-    override suspend fun isAvailable(): Boolean = modelExists()
+    override suspend fun isAvailable(): Boolean {
+        val snap = snapshotProvider()
+        return snap.abiSupported && snap.installedModelName != null && snap.isValidGgufHeader
+    }
 
     override suspend fun summarize(title: String, bulletPoints: String): AiInferenceOutcome {
-        if (!modelExists()) {
+        val snap = snapshotProvider()
+        if (!snap.abiSupported) {
             return AiInferenceOutcome.Unavailable(
-                "No local GGUF model installed yet. Download or import one in Settings."
+                "This device uses a 32-bit CPU architecture. On-device GGUF inference requires 64-bit arm64-v8a or x86_64."
             )
         }
-        return AiInferenceOutcome.Unavailable(
-            "Local GGUF runtime binding is scheduled for Stage 5 once the single llama.cpp dependency is finalized."
-        )
+        val modelName = snap.installedModelName
+            ?: return AiInferenceOutcome.Unavailable(
+                "No local GGUF model installed yet. Download or import a .gguf file in Settings."
+            )
+        if (!snap.isValidGgufHeader) {
+            return AiInferenceOutcome.Unavailable(
+                "The stored model \"$modelName\" failed GGUF header verification. Delete and re-import or re-download it in Settings."
+            )
+        }
+
+        val bridge = runtimeBridge
+        if (bridge == null || !bridge.isRuntimeLinked) {
+            val family = LocalModelCatalog.inferPromptFamily(modelName)
+            val (_, _) = LocalModelCatalog.buildSummaryPrompt(title, bulletPoints, family)
+            return AiInferenceOutcome.Unavailable(
+                "Verified model \"$modelName\" (${LocalModelCatalog.formatBytes(snap.installedModelSizeBytes)}) is ready offline. Attach the native runtime (${LocalModelCatalog.CHOSEN_RUNTIME_COORDINATE}) when you want to enable on-device text generation."
+            )
+        }
+
+        val family = LocalModelCatalog.inferPromptFamily(modelName)
+        val (prompt, stopToken) = LocalModelCatalog.buildSummaryPrompt(title, bulletPoints, family)
+        return bridge.generateSummary(modelName, prompt, stopToken)
     }
 }
 
@@ -66,19 +109,19 @@ class OptionalCloudAiProvider(
 
     override suspend fun isAvailable(): Boolean {
         val url = serverEndpointProvider()?.trim().orEmpty()
-        return url.startsWith("https://")
+        return LocalModelCatalog.isValidHttpsUrl(url)
     }
 
     override suspend fun summarize(title: String, bulletPoints: String): AiInferenceOutcome {
         val url = serverEndpointProvider()?.trim().orEmpty()
-        if (!url.startsWith("https://")) {
+        if (!LocalModelCatalog.isValidHttpsUrl(url)) {
             return AiInferenceOutcome.Unavailable(
-                "No optional HTTPS Cloud AI server is configured."
+                "No valid HTTPS Cloud AI server is configured."
             )
         }
         // Stage 6 will plug in an OkHttp HTTPS client with strict timeouts and JSON validation.
         return AiInferenceOutcome.Unavailable(
-            "Cloud AI offload endpoint is configured, but the remote client will be enabled once a server is deployed."
+            "Cloud AI offload endpoint is configured, but the remote client will be enabled in Stage 6 once a server is deployed."
         )
     }
 }
