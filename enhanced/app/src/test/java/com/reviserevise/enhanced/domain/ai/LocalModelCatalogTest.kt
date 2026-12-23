@@ -69,4 +69,13 @@ class LocalModelCatalogTest {
         assertTrue(gemmaPrompt.contains("<start_of_turn>model"))
         assertEquals("<end_of_turn>", gemmaStop)
     }
+
+    @Test
+    fun cleanGeneratedSummary_stripsStopTokensAndPrefixes() {
+        val raw = "Summary: • First point\\n• Second point<|im_end|>"
+        assertEquals(
+            "• First point\n• Second point",
+            LocalModelCatalog.cleanGeneratedSummary(raw, "<|im_end|>")
+        )
+    }
 }

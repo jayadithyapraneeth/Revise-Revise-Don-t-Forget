@@ -4,6 +4,7 @@ import android.app.Application
 import android.content.Context
 import com.reviserevise.enhanced.background.DailyRevisionWorker
 import com.reviserevise.enhanced.background.NotificationHelper
+import com.reviserevise.enhanced.data.ai.LlamaCppRuntimeBridge
 import com.reviserevise.enhanced.data.ai.LocalModelManager
 import com.reviserevise.enhanced.data.ai.RemoteCloudAiProvider
 import com.reviserevise.enhanced.data.local.EnhancedRevisionDatabase
@@ -27,6 +28,9 @@ class MindReminderApp : Application() {
     lateinit var modelManager: LocalModelManager
         private set
 
+    lateinit var llamaBridge: LlamaCppRuntimeBridge
+        private set
+
     lateinit var cloudProvider: RemoteCloudAiProvider
         private set
 
@@ -41,8 +45,12 @@ class MindReminderApp : Application() {
         repository = TopicRepository(database)
         imageStore = TopicImageStore(this)
         modelManager = LocalModelManager(this)
+        llamaBridge = LlamaCppRuntimeBridge(this, modelManager)
 
-        val localProvider = LocalGgufAiProvider(snapshotProvider = modelManager::getSnapshot)
+        val localProvider = LocalGgufAiProvider(
+            snapshotProvider = modelManager::getSnapshot,
+            runtimeBridge = llamaBridge
+        )
         cloudProvider = RemoteCloudAiProvider(serverEndpointProvider = ::getOptionalCloudEndpoint)
         aiCoordinator = AiInferenceCoordinator(localProvider, cloudProvider)
 

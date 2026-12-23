@@ -174,4 +174,23 @@ class DatabaseIntegrityTest {
         assertEquals(SaveTopicResult.DuplicateTitle, restoreResult)
         assertEquals(1, repository.observeDeletedTopics().first().size)
     }
+
+    @Test
+    fun seedDebugWidgetTestTopics_createsThreeActionableTopicsAndClearsCleanly() = runBlocking {
+        val today = LocalDate.of(2026, 6, 15)
+        repository.createTopic("Real User Topic", "Do not remove this", today)
+
+        val added = repository.seedDebugWidgetTestTopics(today)
+        assertEquals(3, added)
+
+        val all = repository.getAllTopics()
+        val stats = RevisionScheduleCalculator.computeDashboardStats(all.map { it.schedule }, today)
+        assertEquals(1, stats.overdueCount)
+        assertEquals(2, stats.dueTodayCount)
+
+        val removed = repository.clearDebugWidgetTestTopics()
+        assertEquals(3, removed)
+        assertEquals(listOf("Real User Topic"), repository.getAllTopics().map { it.topic.title })
+        assertTrue(repository.observeDeletedTopics().first().isEmpty())
+    }
 }

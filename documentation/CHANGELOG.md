@@ -43,7 +43,7 @@
 - Removed manual user rescheduling from `ReadTopicScreen`, `AppNavHost`, and `TopicRepository` to honor the original MVP rule (`AddAndRetrieveTopic.updateScheduleIfNotCovered()`): schedules advance automatically only when a revision is missed.
 - Fixed `FullScreenImageViewerDialog` gesture handling (`awaitEachGesture`) so users can swipe cleanly between images at `1x` zoom and when panning past left/right edges while zoomed, plus added double-tap zoom (`1x` / `2.5x`) and automatic reset when switching pages.
 - Added OkHttp `4.12.0` and declared `FOREGROUND_SERVICE` / `FOREGROUND_SERVICE_DATA_SYNC` with WorkManager `SystemForegroundService` (`dataSync`) in `AndroidManifest.xml`.
-- Standardized on one target runtime binding (`io.github.ljcamargo:llamacpp-kotlin:0.5.3`) behind `GgufRuntimeBridge` in `AiInferenceProvider.kt`.
+- Standardized on one target runtime binding (`io.github.ljcamargo:llamacpp-kotlin:0.4.0`) behind `GgufRuntimeBridge` in `AiInferenceProvider.kt`.
 - Added `LocalModelCatalog.kt` (HTTPS guard, GGUF magic header check, optional SHA-256 comparison, storage headroom check, filename sanitizer, 64-bit ABI support check, Qwen/Gemma prompt formatter) and `LocalModelCatalogTest.kt`.
 - Added `LocalModelManager.kt` (offline SAF `.gguf` import, validation, ABI/storage checks, safe deletion), `ModelDownloadWorker.kt` (OkHttp streaming progress, cooperative cancellation, verification), and `"model_downloads"` notification channel in `NotificationHelper.kt`.
 - Added the **On-Device AI Model (Offline)** section to `SettingsScreen` (device compatibility, free space, download/cancel with live progress bar, offline `.gguf` import, and delete confirmation).
@@ -62,5 +62,16 @@
 - Extracted pure `DailyRevisionWorker.computeInitialDelayMinutes(...)` helper with `0..23` hour clamping.
 - Added `RevisionWidgetStateTest.kt` and `DailyRevisionWorkerTest.kt` (JVM JUnit), and added trash-restore/duplicate-title/revision-history tests to `DatabaseIntegrityTest.kt`.
 - Added `documentation/RELEASE_CHECKLIST.md` for pre-release verification across API 26–35.
+
+### Post-Stage 7 — Debug Widget Test Helper & Runtime Clarification (`enhanced/` + `documentation/`)
+- Added `seedDebugWidgetTestTopics(...)` and `clearDebugWidgetTestTopics()` in `TopicRepository.kt`, wired into a `BuildConfig.DEBUG`-only **Debug Testing** card in `SettingsScreen` so developers can insert 3 due/overdue sample topics (`1 overdue + 2 due today`) to test the widget `<` / `>` controls immediately without affecting release builds or Trash.
+- Added matching instrumented test in `DatabaseIntegrityTest.kt`.
+- Corrected `ORIGINAL_PROJECT_ANALYSIS.md`: `org.nehuatl.llamacpp.LlamaAndroid` is the package namespace shipped inside `io.github.ljcamargo:llamacpp-kotlin:0.4.0` (not a separate incompatible library).
+
+### Stage 8 — Live On-Device Offline AI Generation (`enhanced/`)
+- Added `io.github.ljcamargo:llamacpp-kotlin:0.4.0` to `gradle/libs.versions.toml` and `app/build.gradle.kts`, and added `-keep`/`-dontwarn` rules for `org.nehuatl.llamacpp.**` in `app/proguard-rules.pro`.
+- Added `data/ai/LlamaCppRuntimeBridge.kt` implementing `GgufRuntimeBridge` with the verified `LlamaAndroid` `0.4.0` API, single-threaded `Mutex` serialization (preventing native `SIGSEGV` races), detached-FD cleanup on load failure, OOM guards, and non-destructive read-only summaries.
+- Added `LocalModelCatalog.cleanGeneratedSummary(raw, stopToken)` (and updated `CHOSEN_RUNTIME_COORDINATE` to `0.4.0`) with unit test `cleanGeneratedSummary_stripsStopTokensAndPrefixes` in `LocalModelCatalogTest.kt`.
+- Wired `LlamaCppRuntimeBridge` into `MindReminderApp.kt` and added `onReleaseModel` in `AppNavHost.kt` / `SettingsScreen` so deleting a loaded `.gguf` safely releases its native context before removing the file.
 
 *(Note: Android Gradle compilation, emulator execution, and JUnit/Room tests must be run locally in Android Studio / CI, as this environment does not include the Android SDK or JDK.)*

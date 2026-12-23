@@ -71,7 +71,7 @@ This is **1-based inclusive counting** (preserved verbatim by user decision in `
 ---
 
 ## 5. Local AI Findings
-1. **Library mismatch:** `GgufService.java` imports `org.nehuatl.llamacpp.LlamaAndroid`, whereas `app/build.gradle.kts` declares `io.github.ljcamargo:llamacpp-kotlin:0.4.0`.
+1. **Library identity (verified):** `GgufService.java` imports `org.nehuatl.llamacpp.LlamaAndroid`, which is actually the package namespace shipped inside `io.github.ljcamargo:llamacpp-kotlin:0.4.0` (declared in `app/build.gradle.kts`). *(Corrected from earlier review note.)*
 2. **Native crash risk:** Comments acknowledge `SIGSEGV` when Java `Future.cancel(true)` interrupts waiting while native completion continues using the context.
 3. **Android 14/15 service gap:** `GgufService` declares no `foregroundServiceType`, never calls `startForeground()`, and uses deprecated `LocalBroadcastManager`.
 4. **Model download UX:** `ModelDownloader` uses deprecated `AsyncTask`, ignores `okhttp`, and both callers leave `onProgress(int)` empty. No checksum or free-space verification.
@@ -94,7 +94,7 @@ This is **1-based inclusive counting** (preserved verbatim by user decision in `
 | Generated README Claim | Actual Code Reality |
 |---|---|
 | Full Firebase backup & topic/schedule sync | Single read-only `"todayquote"` listener in `MainActivity1` |
-| `org.nehuatl.llamacpp:llama-android` | Gradle declares `io.github.ljcamargo:llamacpp-kotlin:0.4.0` |
+| `org.nehuatl.llamacpp:llama-android` | Gradle declares `io.github.ljcamargo:llamacpp-kotlin:0.4.0` (Maven coordinate for the same `org.nehuatl.llamacpp` library) |
 | `ModelDownloader` progress tracking | `onProgress()` empty in both callers; deprecated `AsyncTask` |
 | `UpdateWorker` periodic sync & notifications | Dead code (never enqueued); wrong channel ID; no sync |
 | `EditTopic` edits schedule dates | Title, content, images, summary only |

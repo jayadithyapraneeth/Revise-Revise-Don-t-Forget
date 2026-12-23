@@ -75,6 +75,7 @@ dependencies {
     implementation(libs.androidx.work.runtime.ktx)
     implementation(libs.androidx.exifinterface)
     implementation(libs.okhttp)
+    implementation(libs.llamacpp.kotlin)
     implementation(libs.kotlinx.coroutines.android)
 
     testImplementation(libs.junit)

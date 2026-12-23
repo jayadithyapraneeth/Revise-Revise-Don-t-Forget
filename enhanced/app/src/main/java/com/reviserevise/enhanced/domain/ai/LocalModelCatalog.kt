@@ -21,11 +21,11 @@ enum class PromptFamily {
  * Pure Kotlin catalog and validation helpers for on-device GGUF models
  * (zero Android dependencies — directly unit-testable).
  *
- * Single chosen runtime binding target: `io.github.ljcamargo:llamacpp-kotlin`
- * (resolving the original MVP's `org.nehuatl.llamacpp.LlamaAndroid` vs `llamacpp-kotlin` mismatch).
+ * Single chosen runtime binding: `io.github.ljcamargo:llamacpp-kotlin:0.4.0`
+ * (the exact proven library from the original MVP, exporting `org.nehuatl.llamacpp.LlamaAndroid`).
  */
 object LocalModelCatalog {
-    const val CHOSEN_RUNTIME_COORDINATE = "io.github.ljcamargo:llamacpp-kotlin:0.5.3"
+    const val CHOSEN_RUNTIME_COORDINATE = "io.github.ljcamargo:llamacpp-kotlin:0.4.0"
     const val MODELS_DIR_NAME = "models"
     const val SAFETY_BUFFER_BYTES = 250L * 1024L * 1024L // 250 MB safety headroom
     const val MIN_VALID_GGUF_BYTES = 10L * 1024L * 1024L // reject tiny truncated/error files (<10 MB)
@@ -127,6 +127,20 @@ object LocalModelCatalog {
                 prompt to "<|im_end|>"
             }
         }
+    }
+
+    /**
+     * Strips model stop tokens, escaped newlines, and boilerplate prefixes from raw LLM output.
+     */
+    fun cleanGeneratedSummary(raw: String, stopToken: String): String {
+        return raw
+            .replace("\\n", "\n")
+            .replace("\\r", "\r")
+            .replace(stopToken, "")
+            .replace("<end_of_turn>", "")
+            .replace("<|im_end|>", "")
+            .replace(Regex("(?i)^(Summary|Result|Here is the summary|Report):\\s*"), "")
+            .trim()
     }
 
     fun formatBytes(bytes: Long): String {

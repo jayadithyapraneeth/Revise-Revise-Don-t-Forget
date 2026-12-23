@@ -288,8 +288,60 @@ class TopicRepository(
         return stage
     }
 
+    /**
+     * Inserts 3 clearly labeled sample topics (1 overdue + 2 due today) for testing the
+     * home-screen widget `<` / `>` cycling controls in debug builds. Skips duplicates.
+     */
+    suspend fun seedDebugWidgetTestTopics(today: LocalDate = LocalDate.now()): Int {
+        val samples = listOf(
+            Triple(
+                "${DEBUG_TEST_PREFIX}Overdue — Spaced Repetition",
+                "• Day 1: Study\n• Day 3 (+2): 1st review\n• Day 7 (+6): 2nd review\n• Day 14 (+13): 3rd review",
+                today.minusDays(4) // Day 3 missed 2 days ago -> OVERDUE
+            ),
+            Triple(
+                "${DEBUG_TEST_PREFIX}Due Today (Day 3)",
+                "• Test widget navigation arrows (< / >)\n• Tap the card to open the app directly",
+                today.minusDays(2) // Day 3 is today -> DUE_TODAY
+            ),
+            Triple(
+                "${DEBUG_TEST_PREFIX}Due Today (Day 7)",
+                "• Room stores schedules with enforced foreign keys\n• Offline-first design needs zero cloud login",
+                today.minusDays(6) // Day 7 is today -> DUE_TODAY
+            )
+        )
+        var added = 0
+        for ((title, bullets, studyDate) in samples) {
+            if (createTopic(title, bullets, studyDate) is SaveTopicResult.Success) {
+                added++
+            }
+        }
+        refreshOverdueStatuses(today)
+        return added
+    }
+
+    /**
+     * Removes only `[Widget Test] ` topics without polluting Trash (`deleted_topics`).
+     */
+    suspend fun clearDebugWidgetTestTopics(): Int {
+        var removed = 0
+        database.withTransaction {
+            val testTopics = topicDao.getAllWithSchedule()
+                .filter { it.topic.title.startsWith(DEBUG_TEST_PREFIX) }
+            for (item in testTopics) {
+                topicDao.deleteById(item.topic.id)
+                removed++
+            }
+        }
+        return removed
+    }
+
     private fun computeHash(title: String, bulletPoints: String): Int {
         return "$title\u0000$bulletPoints".hashCode()
+    }
+
+    companion object {
+        const val DEBUG_TEST_PREFIX = "[Widget Test] "
     }
 
     private fun TopicAggregate.toDomain(): TopicWithSchedule = TopicWithSchedule(

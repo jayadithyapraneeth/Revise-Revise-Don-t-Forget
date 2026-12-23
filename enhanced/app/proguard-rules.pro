@@ -23,6 +23,10 @@
 -dontwarn org.bouncycastle.**
 -dontwarn org.openjsse.**
 
+# Keep native llama.cpp Kotlin/JNI wrapper classes for on-device GGUF inference
+-keep class org.nehuatl.llamacpp.** { *; }
+-dontwarn org.nehuatl.llamacpp.**
+
 # Preserve source line numbers for readable crash reports without retaining local vars
 -keepattributes SourceFile,LineNumberTable
 -renamesourcefileattribute SourceFile

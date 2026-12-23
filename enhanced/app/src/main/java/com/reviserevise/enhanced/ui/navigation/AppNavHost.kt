@@ -192,6 +192,19 @@ fun AppNavHost(app: MindReminderApp) {
                             "Restored ${summary.restoredCount} topic(s), skipped ${summary.skippedDuplicateCount} duplicate(s)."
                         }
                     }
+                },
+                onSeedDebugTopics = {
+                    val added = app.repository.seedDebugWidgetTestTopics(today)
+                    RevisionWidgetProvider.refreshAll(app)
+                    added
+                },
+                onClearDebugTopics = {
+                    val removed = app.repository.clearDebugWidgetTestTopics()
+                    RevisionWidgetProvider.refreshAll(app)
+                    removed
+                },
+                onReleaseModel = { fileName ->
+                    app.llamaBridge.releaseModel(fileName)
                 }
             )
         }

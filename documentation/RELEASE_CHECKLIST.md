@@ -35,4 +35,4 @@ Use this checklist before shipping or distributing a release build of **Revise &
 ## 5. Repository Hygiene
 - [ ] Keep repository Private (per author decision) with no `LICENSE` file until you choose one.
 - [ ] Confirm `.gitignore` excludes `local.properties`, keystores, `google-services.json`, `*.gguf`, and build outputs.
-- [ ] Optional future milestone: once ready to enable live on-device token generation, attach `io.github.ljcamargo:llamacpp-kotlin:0.5.3` behind `GgufRuntimeBridge` and verify on a physical 64-bit Android device.
+- [ ] Verify live on-device AI summary generation with an imported `.gguf` model using `io.github.ljcamargo:llamacpp-kotlin:0.4.0` (wired behind `GgufRuntimeBridge` via `LlamaCppRuntimeBridge`) on a 64-bit Android device or emulator.

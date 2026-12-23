@@ -79,6 +79,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.work.WorkInfo
 import androidx.work.WorkManager
+import com.reviserevise.enhanced.BuildConfig
 import com.reviserevise.enhanced.background.ModelDownloadWorker
 import com.reviserevise.enhanced.data.ai.CloudConnectionResult
 import com.reviserevise.enhanced.data.ai.ImportModelResult
@@ -1218,7 +1219,10 @@ fun SettingsScreen(
     onOpenDeleted: () -> Unit,
     onSaveSettings: (AiExecutionMode, String) -> Unit,
     onBuildBackupJson: suspend () -> Pair<String, Int>,
-    onRestoreBackupJson: suspend (String) -> String
+    onRestoreBackupJson: suspend (String) -> String,
+    onSeedDebugTopics: suspend () -> Int,
+    onClearDebugTopics: suspend () -> Int,
+    onReleaseModel: suspend (String) -> Unit
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -1229,6 +1233,7 @@ fun SettingsScreen(
     var isTestingServer by remember { mutableStateOf(false) }
     var serverTestError by remember { mutableStateOf(false) }
     var backupStatus by remember { mutableStateOf<String?>(null) }
+    var debugStatus by remember { mutableStateOf<String?>(null) }
 
     var installedModels by remember { mutableStateOf(modelManager.getInstalledModels()) }
     var freeBytes by remember { mutableStateOf(modelManager.availableStorageBytes()) }
@@ -1562,6 +1567,41 @@ fun SettingsScreen(
                 Spacer(Modifier.width(6.dp))
                 Text(if (deletedCount > 0) "Deleted Topics ($deletedCount)" else "Deleted Topics")
             }
+
+            if (BuildConfig.DEBUG) {
+                HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
+                Text("Debug Testing (Debug Builds Only)", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                Text(
+                    "Adds 3 sample topics (1 overdue, 2 due today) so you can test the Due list and widget < / > cycling immediately. Hidden in release APKs.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(onClick = {
+                        scope.launch {
+                            val added = onSeedDebugTopics()
+                            debugStatus = if (added > 0) {
+                                "Added $added sample due/overdue topic(s). Check your home screen and widget!"
+                            } else {
+                                "Sample test topics are already present."
+                            }
+                        }
+                    }) {
+                        Text("Insert 3 Due Topics")
+                    }
+                    OutlinedButton(onClick = {
+                        scope.launch {
+                            val removed = onClearDebugTopics()
+                            debugStatus = "Removed $removed sample test topic(s)."
+                        }
+                    }) {
+                        Text("Clear Test Topics")
+                    }
+                }
+                if (debugStatus != null) {
+                    Text(debugStatus.orEmpty(), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+                }
+            }
         }
     }
 
@@ -1573,6 +1613,7 @@ fun SettingsScreen(
             confirmButton = {
                 Button(onClick = {
                     scope.launch {
+                        onReleaseModel(fileName)
                         modelManager.deleteModel(fileName)
                         installedModels = modelManager.getInstalledModels()
                         freeBytes = modelManager.availableStorageBytes()

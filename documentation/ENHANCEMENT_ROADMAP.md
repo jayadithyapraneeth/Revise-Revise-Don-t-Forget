@@ -39,7 +39,7 @@
 
 ### Stage 5 — On-Device GGUF Engine Hardening *(Verified on emulator)*
 - Image viewer zooming/swiping, fixed no-manual-reschedule rule, offline `.gguf` SAF import (model name + size readout), and all JVM unit tests (`LocalModelCatalogTest`, `RevisionScheduleCalculatorTest`, `LocalBackupManagerTest`) verified passing on emulator/Android Studio.
-- Single runtime target (`io.github.ljcamargo:llamacpp-kotlin:0.5.3`) remains cleanly staged behind `GgufRuntimeBridge` until native AAR integration is opted in.
+- Single runtime target (`io.github.ljcamargo:llamacpp-kotlin:0.4.0`) was cleanly staged behind `GgufRuntimeBridge` in Stage 5 and wired live in Stage 8.
 
 ### Stage 6 — Optional Remote Cloud AI Offload *(Verified on emulator)*
 - `CloudAiContractTest` passed; **Test Server** handled an unreachable dummy HTTPS URL gracefully; **AI Summary** fell back automatically to offline mode with an explicit explanation.
@@ -51,3 +51,9 @@
 - Extracted pure `DailyRevisionWorker.computeInitialDelayMinutes(...)` helper with `0..23` hour clamping.
 - Added `RevisionWidgetStateTest.kt`, `DailyRevisionWorkerTest.kt`, and expanded `DatabaseIntegrityTest.kt` (trash restore, duplicate-title protection, revision history logging).
 - Added `documentation/RELEASE_CHECKLIST.md` for final release, R8, Doze, widget, and offline verification.
+
+### Stage 8 — Live On-Device Offline AI Generation *(Implemented — ready to verify on emulator/device)*
+- Added the proven `io.github.ljcamargo:llamacpp-kotlin:0.4.0` runtime dependency (`org.nehuatl.llamacpp.LlamaAndroid`) via version catalog and hardened `app/proguard-rules.pro` for release builds.
+- Added `LlamaCppRuntimeBridge.kt` implementing `GgufRuntimeBridge`, serializing all native engine calls onto a single daemon thread behind a coroutine `Mutex` with detached-FD leak cleanup, OOM guards, and safe context release before model deletion.
+- Added `LocalModelCatalog.cleanGeneratedSummary(...)` and unit test coverage in `LocalModelCatalogTest.kt`.
+- Wired `LlamaCppRuntimeBridge` into `MindReminderApp.kt`, `AppNavHost.kt`, and `SettingsScreen` (safe release-before-delete).
