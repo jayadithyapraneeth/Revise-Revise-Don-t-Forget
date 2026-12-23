@@ -3,8 +3,11 @@ package com.reviserevise.enhanced.data.media
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.ImageDecoder
 import android.graphics.Matrix
 import android.net.Uri
+import android.os.Build
+import android.util.Log
 import androidx.exifinterface.media.ExifInterface
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -12,68 +15,124 @@ import java.io.File
 import java.io.FileOutputStream
 import java.util.UUID
 
+sealed class ImportImageResult {
+    data class Success(val path: String) : ImportImageResult()
+    data class Error(val reason: String) : ImportImageResult()
+}
+
 /**
- * Stores topic images as downscaled, EXIF-rotated JPEGs inside app-private filesDir/topic_images/.
+ * Stores topic images as downscaled, EXIF-oriented JPEGs inside app-private filesDir/topic_images/.
  * Replaces raw SQLite BLOBs and avoids CursorWindow (~2 MB) and TransactionTooLargeException crashes.
  */
 class TopicImageStore(private val context: Context) {
 
     private val imagesDir: File
-        get() = File(context.filesDir, IMAGES_DIR_NAME).apply { mkdirs() }
+        get() = File(context.filesDir, IMAGES_DIR_NAME)
 
     /**
-     * Imports an image from a content [Uri], downsamples it to at most [MAX_EDGE_PX],
-     * applies EXIF rotation, writes atomically to app-private storage, and returns the file path.
+     * Imports an image from a content [Uri] by copying the stream once to a local temp file,
+     * decoding safely (BitmapFactory with API 28+ ImageDecoder fallback), applying EXIF orientation,
+     * and saving a downscaled JPEG to app-private storage.
      */
-    suspend fun importFromUri(uri: Uri): String? = withContext(Dispatchers.IO) {
-        val resolver = context.contentResolver
-        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-        resolver.openInputStream(uri)?.use { stream ->
-            BitmapFactory.decodeStream(stream, null, bounds)
-        } ?: return@withContext null
-
-        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return@withContext null
-
-        val decodeOptions = BitmapFactory.Options().apply {
-            inSampleSize = calculateInSampleSize(bounds.outWidth, bounds.outHeight, MAX_EDGE_PX)
+    suspend fun importFromUri(uri: Uri): ImportImageResult = withContext(Dispatchers.IO) {
+        val dir = imagesDir
+        if (!dir.exists() && !dir.mkdirs()) {
+            Log.e(TAG, "Failed to create image storage directory: ${dir.absolutePath}")
+            return@withContext ImportImageResult.Error("Could not create local image folder.")
         }
-        val decoded = resolver.openInputStream(uri)?.use { stream ->
-            BitmapFactory.decodeStream(stream, null, decodeOptions)
-        } ?: return@withContext null
 
-        val orientation = runCatching {
-            resolver.openInputStream(uri)?.use { stream ->
-                ExifInterface(stream).getAttributeInt(
-                    ExifInterface.TAG_ORIENTATION,
-                    ExifInterface.ORIENTATION_NORMAL
-                )
-            } ?: ExifInterface.ORIENTATION_NORMAL
-        }.getOrDefault(ExifInterface.ORIENTATION_NORMAL)
+        val token = UUID.randomUUID().toString()
+        val sourceFile = File(context.cacheDir, "import_$token.src")
+        val tempFile = File(dir, "$token.jpg.tmp")
+        val finalFile = File(dir, "$token.jpg")
 
-        val rotated = rotateIfNeeded(decoded, orientation)
-        val fileName = "${UUID.randomUUID()}.jpg"
-        val tempFile = File(imagesDir, "$fileName.tmp")
-        val finalFile = File(imagesDir, fileName)
+        var decoded: Bitmap? = null
+        var transformed: Bitmap? = null
 
-        return@withContext try {
-            FileOutputStream(tempFile).use { out ->
-                if (!rotated.compress(Bitmap.CompressFormat.JPEG, JPEG_QUALITY, out)) {
-                    return@withContext null
+        try {
+            // Read the picker URI stream exactly once into a local file.
+            // Some Photo Picker and document-provider URIs fail if opened multiple times.
+            val copiedBytes = try {
+                context.contentResolver.openInputStream(uri)?.use { input ->
+                    FileOutputStream(sourceFile).use { output ->
+                        val count = input.copyTo(output)
+                        output.flush()
+                        count
+                    }
                 }
-                out.flush()
+            } catch (e: SecurityException) {
+                Log.e(TAG, "Permission denied reading image URI: $uri", e)
+                return@withContext ImportImageResult.Error("Permission denied while reading the selected image.")
+            } catch (e: Exception) {
+                Log.e(TAG, "Failed copying image stream from URI: $uri", e)
+                return@withContext ImportImageResult.Error(
+                    "Could not read the selected image (${e.message ?: e.javaClass.simpleName})."
+                )
             }
-            if (tempFile.renameTo(finalFile)) {
-                finalFile.absolutePath
+
+            if (copiedBytes == null) {
+                Log.e(TAG, "ContentResolver returned null InputStream for URI: $uri")
+                return@withContext ImportImageResult.Error("The selected image could not be opened.")
+            }
+            if (copiedBytes <= 0L || !sourceFile.exists() || sourceFile.length() == 0L) {
+                Log.e(TAG, "Copied image file was empty for URI: $uri (bytes=$copiedBytes)")
+                return@withContext ImportImageResult.Error("The selected image file is empty.")
+            }
+
+            val decodedImage = decodeLocalImage(sourceFile, MAX_EDGE_PX)
+                ?: return@withContext ImportImageResult.Error(
+                    "Unsupported or unreadable image format. Try a JPEG or PNG photo."
+                )
+
+            decoded = decodedImage.bitmap
+            transformed = if (decodedImage.exifAlreadyApplied) {
+                decoded
             } else {
-                tempFile.delete()
-                null
+                val orientation = runCatching {
+                    ExifInterface(sourceFile.absolutePath).getAttributeInt(
+                        ExifInterface.TAG_ORIENTATION,
+                        ExifInterface.ORIENTATION_NORMAL
+                    )
+                }.getOrDefault(ExifInterface.ORIENTATION_NORMAL)
+                applyExifOrientation(decoded, orientation)
             }
-        } catch (_: Exception) {
-            tempFile.delete()
-            null
+
+            val compressed = FileOutputStream(tempFile).use { out ->
+                val ok = transformed.compress(Bitmap.CompressFormat.JPEG, JPEG_QUALITY, out)
+                out.flush()
+                ok
+            }
+            if (!compressed || !tempFile.exists() || tempFile.length() == 0L) {
+                Log.e(TAG, "JPEG compression failed for URI: $uri")
+                return@withContext ImportImageResult.Error("Could not compress the selected image.")
+            }
+
+            if (!tempFile.renameTo(finalFile)) {
+                tempFile.copyTo(finalFile, overwrite = true)
+                tempFile.delete()
+            }
+
+            if (!finalFile.exists() || finalFile.length() == 0L) {
+                Log.e(TAG, "Final image file missing after write: ${finalFile.absolutePath}")
+                return@withContext ImportImageResult.Error("Could not save the image to app storage.")
+            }
+
+            ImportImageResult.Success(finalFile.absolutePath)
+        } catch (e: OutOfMemoryError) {
+            Log.e(TAG, "OutOfMemoryError while importing image: $uri", e)
+            ImportImageResult.Error("This image is too large to process on this device.")
+        } catch (e: Exception) {
+            Log.e(TAG, "Unexpected error while importing image: $uri", e)
+            ImportImageResult.Error("Could not attach image (${e.message ?: e.javaClass.simpleName}).")
         } finally {
-            if (rotated !== decoded) rotated.recycle()
-            decoded.recycle()
+            if (transformed != null && transformed !== decoded && !transformed.isRecycled) {
+                transformed.recycle()
+            }
+            if (decoded != null && !decoded.isRecycled) {
+                decoded.recycle()
+            }
+            if (sourceFile.exists()) sourceFile.delete()
+            if (tempFile.exists()) tempFile.delete()
         }
     }
 
@@ -98,6 +157,49 @@ class TopicImageStore(private val context: Context) {
         }
     }
 
+    private data class DecodedImage(
+        val bitmap: Bitmap,
+        val exifAlreadyApplied: Boolean
+    )
+
+    private fun decodeLocalImage(sourceFile: File, maxEdgePx: Int): DecodedImage? {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeFile(sourceFile.absolutePath, bounds)
+
+        if (bounds.outWidth > 0 && bounds.outHeight > 0) {
+            val decodeOptions = BitmapFactory.Options().apply {
+                inSampleSize = calculateInSampleSize(bounds.outWidth, bounds.outHeight, maxEdgePx)
+            }
+            val bitmap = BitmapFactory.decodeFile(sourceFile.absolutePath, decodeOptions)
+            if (bitmap != null) {
+                return DecodedImage(bitmap = bitmap, exifAlreadyApplied = false)
+            }
+        }
+
+        // Fallback to ImageDecoder on API 28+ (supports HEIC/HEIF/AVIF/modern WebP reliably).
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            val fallback = runCatching {
+                val source = ImageDecoder.createSource(sourceFile)
+                ImageDecoder.decodeBitmap(source) { decoder, info, _ ->
+                    decoder.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+                    decoder.isMutableRequired = false
+                    val sample = calculateInSampleSize(info.size.width, info.size.height, maxEdgePx)
+                    if (sample > 1) {
+                        decoder.setTargetSampleSize(sample)
+                    }
+                }
+            }.onFailure { e ->
+                Log.w(TAG, "ImageDecoder fallback failed for ${sourceFile.name}", e)
+            }.getOrNull()
+
+            if (fallback != null) {
+                return DecodedImage(bitmap = fallback, exifAlreadyApplied = true)
+            }
+        }
+
+        return null
+    }
+
     private fun safeImageFile(path: String): File? {
         return runCatching {
             val base = imagesDir.canonicalFile
@@ -106,18 +208,32 @@ class TopicImageStore(private val context: Context) {
         }.getOrNull()
     }
 
-    private fun rotateIfNeeded(bitmap: Bitmap, orientation: Int): Bitmap {
-        val degrees = when (orientation) {
-            ExifInterface.ORIENTATION_ROTATE_90 -> 90f
-            ExifInterface.ORIENTATION_ROTATE_180 -> 180f
-            ExifInterface.ORIENTATION_ROTATE_270 -> 270f
+    private fun applyExifOrientation(bitmap: Bitmap, orientation: Int): Bitmap {
+        val matrix = Matrix()
+        when (orientation) {
+            ExifInterface.ORIENTATION_FLIP_HORIZONTAL -> matrix.postScale(-1f, 1f)
+            ExifInterface.ORIENTATION_ROTATE_180 -> matrix.postRotate(180f)
+            ExifInterface.ORIENTATION_FLIP_VERTICAL -> {
+                matrix.postRotate(180f)
+                matrix.postScale(-1f, 1f)
+            }
+            ExifInterface.ORIENTATION_TRANSPOSE -> {
+                matrix.postRotate(90f)
+                matrix.postScale(-1f, 1f)
+            }
+            ExifInterface.ORIENTATION_ROTATE_90 -> matrix.postRotate(90f)
+            ExifInterface.ORIENTATION_TRANSVERSE -> {
+                matrix.postRotate(-90f)
+                matrix.postScale(-1f, 1f)
+            }
+            ExifInterface.ORIENTATION_ROTATE_270 -> matrix.postRotate(-90f)
             else -> return bitmap
         }
-        val matrix = Matrix().apply { postRotate(degrees) }
         return Bitmap.createBitmap(bitmap, 0, 0, bitmap.width, bitmap.height, matrix, true)
     }
 
     companion object {
+        private const val TAG = "TopicImageStore"
         const val IMAGES_DIR_NAME = "topic_images"
         private const val MAX_EDGE_PX = 1600
         private const val JPEG_QUALITY = 82

@@ -151,4 +151,22 @@ object RevisionScheduleCalculator {
     fun isAllDoneForToday(stats: DashboardStats): Boolean {
         return stats.dueTodayCount == 0 && stats.overdueCount == 0 && stats.completedTodayCount > 0
     }
+
+    fun stageLabel(stage: RevisionStage): String = when (stage) {
+        RevisionStage.FIRST -> "Day 3 (+2) — 1st Revision"
+        RevisionStage.SECOND -> "Day 7 (+6) — 2nd Revision"
+        RevisionStage.THIRD -> "Day 14 (+13) — 3rd Revision"
+    }
+
+    /**
+     * Earliest incomplete revision date for sorting topics by "Next Due".
+     * Returns null when all three revision stages are completed.
+     */
+    fun nextPendingDate(schedule: RevisionSchedule): LocalDate? {
+        val pending = mutableListOf<LocalDate>()
+        if (schedule.firstStatus != RevisionStatus.COMPLETED) pending.add(schedule.firstDate)
+        if (schedule.secondStatus != RevisionStatus.COMPLETED) pending.add(schedule.secondDate)
+        if (schedule.thirdStatus != RevisionStatus.COMPLETED) pending.add(schedule.thirdDate)
+        return pending.minOrNull()
+    }
 }

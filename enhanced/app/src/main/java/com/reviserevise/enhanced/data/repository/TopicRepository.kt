@@ -48,6 +48,14 @@ class TopicRepository(
         return topicDao.getByIdWithSchedule(topicId)?.toDomain()
     }
 
+    fun observeRevisionHistory(topicId: String): Flow<List<RevisionHistoryEntity>> {
+        return scheduleDao.observeHistoryForTopic(topicId)
+    }
+
+    fun observeDeletedTopics(): Flow<List<DeletedTopicEntity>> {
+        return topicDao.observeDeleted()
+    }
+
     suspend fun createTopic(
         title: String,
         bulletPoints: String,
@@ -140,6 +148,48 @@ class TopicRepository(
             topicDao.deleteById(topicId)
         }
         return orphanedPaths
+    }
+
+    /**
+     * Restores a soft-deleted topic back into active topics with its original Day 1 / 3 / 7 / 14 schedule
+     * derived from its saved createdDate. Returns DuplicateTitle if an active topic already uses that title.
+     */
+    suspend fun restoreDeletedTopic(
+        deleted: DeletedTopicEntity,
+        today: LocalDate = LocalDate.now()
+    ): SaveTopicResult {
+        val cleanTitle = deleted.title.trim()
+        val cleanPoints = deleted.bulletPoints.trim()
+        if (cleanTitle.isEmpty() || cleanPoints.isEmpty()) return SaveTopicResult.EmptyFields
+        if (topicDao.findByTitle(cleanTitle) != null) return SaveTopicResult.DuplicateTitle
+
+        val studyDate = runCatching { LocalDate.parse(deleted.createdDate) }.getOrDefault(today)
+        val restoredId = if (topicDao.getByIdWithSchedule(deleted.id) != null) {
+            UUID.randomUUID().toString()
+        } else {
+            deleted.id
+        }
+        val schedule = RevisionScheduleCalculator.createInitialSchedule(restoredId, studyDate)
+
+        database.withTransaction {
+            topicDao.insert(
+                TopicEntity(
+                    id = restoredId,
+                    title = cleanTitle,
+                    bulletPoints = cleanPoints,
+                    createdDate = studyDate.toString(),
+                    contentHash = computeHash(cleanTitle, cleanPoints)
+                )
+            )
+            scheduleDao.upsert(schedule.toEntity())
+            topicDao.removeFromDeleted(deleted.id)
+        }
+        refreshOverdueStatuses(today)
+        return SaveTopicResult.Success(restoredId)
+    }
+
+    suspend fun permanentlyDeleteFromTrash(topicId: String) {
+        topicDao.removeFromDeleted(topicId)
     }
 
     /**
@@ -241,15 +291,26 @@ class TopicRepository(
     suspend fun rescheduleStage(
         topicId: String,
         stage: RevisionStage,
-        newDate: LocalDate
+        newDate: LocalDate,
+        today: LocalDate = LocalDate.now()
     ): Boolean {
         val current = scheduleDao.getByTopicId(topicId)?.toDomain() ?: return false
         val updated = when (stage) {
-            RevisionStage.FIRST -> current.copy(firstDate = newDate, firstStatus = RevisionStatus.SCHEDULED)
-            RevisionStage.SECOND -> current.copy(secondDate = newDate, secondStatus = RevisionStatus.SCHEDULED)
-            RevisionStage.THIRD -> current.copy(thirdDate = newDate, thirdStatus = RevisionStatus.SCHEDULED)
+            RevisionStage.FIRST -> {
+                if (current.firstStatus == RevisionStatus.COMPLETED) return false
+                current.copy(firstDate = newDate, firstStatus = RevisionStatus.SCHEDULED)
+            }
+            RevisionStage.SECOND -> {
+                if (current.secondStatus == RevisionStatus.COMPLETED) return false
+                current.copy(secondDate = newDate, secondStatus = RevisionStatus.SCHEDULED)
+            }
+            RevisionStage.THIRD -> {
+                if (current.thirdStatus == RevisionStatus.COMPLETED) return false
+                current.copy(thirdDate = newDate, thirdStatus = RevisionStatus.SCHEDULED)
+            }
         }
         scheduleDao.upsert(updated.toEntity())
+        refreshOverdueStatuses(today)
         return true
     }
 

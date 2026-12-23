@@ -24,16 +24,19 @@
 - Portable Gradle configuration (no hardcoded Windows JDK path, no `USE_EXACT_ALARM`, no cleartext IP allowlist, no unused dependencies).
 - Core domain schedule engine (`RevisionScheduleCalculator`), AI provider abstraction (`AiInferenceProvider`), Room schema/DAOs, local repository, local backup contract, Compose screens, WorkManager reminder, widget foundation, and JUnit unit tests.
 
-### Stage 3 — Full Image Pipeline, SAF Backup & Database Integrity Tests *(Implemented — ready to run in Android Studio)*
+### Stage 3 — Full Image Pipeline, SAF Backup & Database Integrity Tests *(Verified on emulator)*
 - Added `TopicImageStore` storing downscaled (≤1600px), EXIF-rotated JPEGs inside app-private `filesDir/topic_images/` with atomic writes and path-safe deletion (no SQLite BLOBs).
 - Added pure Compose `TopicImageStrip` + full-screen pinch-to-zoom `FullScreenImageViewerDialog` (no Fragment `Bundle` `Bitmap` passing).
 - Added adaptive vector launcher icon (`ic_launcher.xml`).
 - Upgraded `LocalBackupManager` with strict JSON parsing/validation and wired Android SAF Export/Restore directly in `SettingsScreen` (local-first, zero cloud required).
-- Added `LocalBackupManagerTest` (JVM) and `DatabaseIntegrityTest` (Room in-memory instrumented tests).
-- Next on your machine: open `enhanced/` in Android Studio to let Gradle sync and generate `schemas/1.json`, run unit/instrumented tests, and launch on your emulator.
+- Added `LocalBackupManagerTest` (JVM) and `DatabaseIntegrityTest` (Room in-memory instrumented tests — passed on emulator).
 
-### Stage 4 — Complete Core UX & Revision History
-- Full Compose editing flows, schedule-date rescheduling, deleted-topic recovery UI (`DeletedTopicEntity`), revision history timeline, sorting/filtering by stage/status/date, and dynamic color/accessibility polish.
+### Stage 4 — Complete Core UX, Image Picker Fix & Revision History *(Implemented — ready to test on emulator)*
+- **Image Picker Fix:** Updated `TopicImageStore` to read the picked `Uri` stream once into a local temp file, fall back to `ImageDecoder` on API 28+ (for HEIC/WebP/emulator photos), apply all EXIF orientations, handle `renameTo` copy fallback, log errors, and return specific error messages via `ImportImageResult`. Added `isImportingImage` progress indicator and `rememberSaveable` draft retention in `AddTopicDialog` and `EditTopicScreen`.
+- **Home Screen Discovery:** Added a prominent **"Browse All Topics"** card (with total topic count) and a **"Recently Added"** section (up to 5 newest topics) directly on `DashboardScreen` so newly added topics are immediately easy to open.
+- **Sorting & Recovery:** Added `Newest` / `Oldest` / `Title A–Z` / `Next Due` sorting chips and Trash badge in `ManageTopicsScreen`, plus a new `DeletedTopicsScreen` (reachable from Manage Topics and Settings) to restore deleted notes or delete permanently. Added a Delete confirmation dialog in `EditTopicScreen`.
+- **History & Rescheduling:** Added a **Revision History** timeline and per-stage Material 3 `DatePickerDialog` **Reschedule** controls on `ReadTopicScreen`.
+- Next on your machine: re-run `enhanced/` on your emulator and verify image attachment, Home browsing/recently added, sorting, rescheduling, history timeline, and trash recovery.
 
 ### Stage 5 — On-Device GGUF Engine Hardening
 - Pick **one** maintained `llama.cpp` Android binding (resolve the original `LlamaAndroid` vs `llamacpp-kotlin` mismatch).

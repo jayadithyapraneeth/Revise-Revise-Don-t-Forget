@@ -81,4 +81,19 @@ class RevisionScheduleCalculatorTest {
         assertNull(RevisionScheduleCalculator.markStageComplete(once, RevisionStage.FIRST))
         assertFalse(RevisionScheduleCalculator.isDueToday(once, LocalDate.of(2026, 6, 3)))
     }
+
+    @Test
+    fun nextPendingDate_returnsEarliestIncompleteDateOrNull() {
+        val schedule = RevisionScheduleCalculator.createInitialSchedule("t5", LocalDate.of(2026, 7, 1))
+        assertEquals(LocalDate.of(2026, 7, 3), RevisionScheduleCalculator.nextPendingDate(schedule))
+
+        val afterFirst = RevisionScheduleCalculator.markStageComplete(schedule, RevisionStage.FIRST)!!
+        assertEquals(LocalDate.of(2026, 7, 7), RevisionScheduleCalculator.nextPendingDate(afterFirst))
+
+        val afterSecond = RevisionScheduleCalculator.markStageComplete(afterFirst, RevisionStage.SECOND)!!
+        assertEquals(LocalDate.of(2026, 7, 14), RevisionScheduleCalculator.nextPendingDate(afterSecond))
+
+        val allDone = RevisionScheduleCalculator.markStageComplete(afterSecond, RevisionStage.THIRD)!!
+        assertNull(RevisionScheduleCalculator.nextPendingDate(allDone))
+    }
 }

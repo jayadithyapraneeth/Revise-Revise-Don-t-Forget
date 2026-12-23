@@ -15,6 +15,7 @@ import com.reviserevise.enhanced.data.backup.LocalBackupManager
 import com.reviserevise.enhanced.data.backup.ParseBackupResult
 import com.reviserevise.enhanced.data.repository.SaveTopicResult
 import com.reviserevise.enhanced.ui.screens.DashboardScreen
+import com.reviserevise.enhanced.ui.screens.DeletedTopicsScreen
 import com.reviserevise.enhanced.ui.screens.EditTopicScreen
 import com.reviserevise.enhanced.ui.screens.ManageTopicsScreen
 import com.reviserevise.enhanced.ui.screens.ReadTopicScreen
@@ -28,6 +29,7 @@ import java.time.LocalDate
 private object Routes {
     const val DASHBOARD = "dashboard"
     const val MANAGE = "manage"
+    const val DELETED = "deleted"
     const val SETTINGS = "settings"
     const val READ = "read/{topicId}"
     const val EDIT = "edit/{topicId}"
@@ -40,6 +42,7 @@ fun AppNavHost(app: MindReminderApp) {
     val navController = rememberNavController()
     val scope = rememberCoroutineScope()
     val allTopics by app.repository.observeAllTopics().collectAsState(initial = emptyList())
+    val deletedTopics by app.repository.observeDeletedTopics().collectAsState(initial = emptyList())
     val today = LocalDate.now()
 
     LaunchedEffect(Unit) {
@@ -76,9 +79,32 @@ fun AppNavHost(app: MindReminderApp) {
         composable(Routes.MANAGE) {
             ManageTopicsScreen(
                 topics = allTopics,
+                deletedCount = deletedTopics.size,
                 today = today,
                 onBack = { navController.popBackStack() },
-                onOpenTopic = { topicId -> navController.navigate(Routes.read(topicId)) }
+                onOpenTopic = { topicId -> navController.navigate(Routes.read(topicId)) },
+                onOpenDeleted = { navController.navigate(Routes.DELETED) }
+            )
+        }
+
+        composable(Routes.DELETED) {
+            DeletedTopicsScreen(
+                deletedTopics = deletedTopics,
+                onBack = { navController.popBackStack() },
+                onRestore = { deleted, onResult ->
+                    scope.launch {
+                        val res = app.repository.restoreDeletedTopic(deleted, today)
+                        if (res is SaveTopicResult.Success) {
+                            RevisionWidgetProvider.refreshAll(app)
+                        }
+                        onResult(res)
+                    }
+                },
+                onDeleteForever = { topicId ->
+                    scope.launch {
+                        app.repository.permanentlyDeleteFromTrash(topicId)
+                    }
+                }
             )
         }
 
@@ -88,8 +114,10 @@ fun AppNavHost(app: MindReminderApp) {
         ) { entry ->
             val topicId = entry.arguments?.getString("topicId").orEmpty()
             val item = allTopics.firstOrNull { it.topic.id == topicId }
+            val history by app.repository.observeRevisionHistory(topicId).collectAsState(initial = emptyList())
             ReadTopicScreen(
                 item = item,
+                history = history,
                 today = today,
                 imageStore = app.imageStore,
                 aiCoordinator = app.aiCoordinator,
@@ -99,6 +127,12 @@ fun AppNavHost(app: MindReminderApp) {
                 onComplete = {
                     scope.launch {
                         app.repository.completeNextRevision(topicId, today)
+                        RevisionWidgetProvider.refreshAll(app)
+                    }
+                },
+                onReschedule = { stage, newDate ->
+                    scope.launch {
+                        app.repository.rescheduleStage(topicId, stage, newDate, today)
                         RevisionWidgetProvider.refreshAll(app)
                     }
                 }
@@ -140,7 +174,9 @@ fun AppNavHost(app: MindReminderApp) {
             SettingsScreen(
                 currentMode = app.getAiExecutionMode(),
                 currentEndpoint = app.getOptionalCloudEndpoint().orEmpty(),
+                deletedCount = deletedTopics.size,
                 onBack = { navController.popBackStack() },
+                onOpenDeleted = { navController.navigate(Routes.DELETED) },
                 onSaveSettings = { mode, endpoint ->
                     app.setAiExecutionMode(mode)
                     app.setOptionalCloudEndpoint(endpoint)

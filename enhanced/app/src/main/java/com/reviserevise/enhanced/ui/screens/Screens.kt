@@ -13,6 +13,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -20,17 +22,28 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.AddPhotoAlternate
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.List
+import androidx.compose.material.icons.filled.MenuBook
+import androidx.compose.material.icons.filled.RestoreFromTrash
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FloatingActionButton
@@ -45,22 +58,33 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.listSaver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.reviserevise.enhanced.data.local.DeletedTopicEntity
+import com.reviserevise.enhanced.data.local.RevisionHistoryEntity
+import com.reviserevise.enhanced.data.media.ImportImageResult
 import com.reviserevise.enhanced.data.media.TopicImageStore
 import com.reviserevise.enhanced.data.repository.SaveTopicResult
 import com.reviserevise.enhanced.domain.ai.AiInferenceCoordinator
 import com.reviserevise.enhanced.domain.ai.AiInferenceOutcome
 import com.reviserevise.enhanced.domain.model.AiExecutionMode
+import com.reviserevise.enhanced.domain.model.RevisionStage
+import com.reviserevise.enhanced.domain.model.RevisionStatus
 import com.reviserevise.enhanced.domain.model.TopicRevisionBadge
 import com.reviserevise.enhanced.domain.model.TopicWithSchedule
 import com.reviserevise.enhanced.domain.schedule.RevisionScheduleCalculator
@@ -69,10 +93,25 @@ import com.reviserevise.enhanced.ui.components.TopicImageStrip
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.time.Instant
 import java.time.LocalDate
+import java.time.ZoneId
+import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 
 private val displayDateFmt = DateTimeFormatter.ofPattern("dd MMM yyyy")
+
+private val stringListSaver = listSaver<List<String>, String>(
+    save = { it },
+    restore = { it.toList() }
+)
+
+private enum class TopicSortOrder(val label: String) {
+    NEWEST("Newest"),
+    OLDEST("Oldest"),
+    TITLE("Title A–Z"),
+    NEXT_DUE("Next Due")
+}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -96,6 +135,11 @@ fun DashboardScreen(
             badge == TopicRevisionBadge.OVERDUE || badge == TopicRevisionBadge.DUE_TODAY
         }
     }
+    val recentTopics = remember(topics) {
+        topics
+            .sortedWith(compareByDescending<TopicWithSchedule> { it.topic.createdDate }.thenBy { it.topic.title.lowercase() })
+            .take(5)
+    }
     var showAddDialog by remember { mutableStateOf(false) }
 
     Scaffold(
@@ -104,7 +148,7 @@ fun DashboardScreen(
                 title = { Text("Revise & Revise") },
                 actions = {
                     IconButton(onClick = onOpenManage) {
-                        Icon(Icons.Default.List, contentDescription = "Manage Topics")
+                        Icon(Icons.Default.List, contentDescription = "Browse all topics")
                     }
                     IconButton(onClick = onOpenSettings) {
                         Icon(Icons.Default.Settings, contentDescription = "Settings")
@@ -122,7 +166,7 @@ fun DashboardScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding),
-            contentPadding = PaddingValues(16.dp),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 92.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             item {
@@ -136,6 +180,50 @@ fun DashboardScreen(
                             StatBlock("Done Today", stats.completedTodayCount)
                             StatBlock("Added Today", stats.addedTodayCount)
                         }
+                    }
+                }
+            }
+
+            item {
+                Card(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { onOpenManage() }
+                        .semantics { contentDescription = "Browse and manage all ${topics.size} saved topics" },
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.MenuBook,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                            modifier = Modifier.size(28.dp)
+                        )
+                        Spacer(Modifier.width(12.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Browse All Topics",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer
+                            )
+                            Text(
+                                text = if (topics.isEmpty()) "No topics saved yet — tap + to add one"
+                                else "${topics.size} topic(s) • Read, search, sort & edit",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.85f)
+                            )
+                        }
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onPrimaryContainer
+                        )
                     }
                 }
             }
@@ -161,7 +249,7 @@ fun DashboardScreen(
                     }
                 }
             } else {
-                items(actionable, key = { it.topic.id }) { item ->
+                items(actionable, key = { "due_${it.topic.id}" }) { item ->
                     val badge = RevisionScheduleCalculator.badgeFor(item.schedule, today)
                     Card(
                         modifier = Modifier
@@ -185,6 +273,77 @@ fun DashboardScreen(
                             IconButton(onClick = { onCompleteTopic(item.topic.id) }) {
                                 Icon(Icons.Default.CheckCircle, contentDescription = "Mark revision complete")
                             }
+                        }
+                    }
+                }
+            }
+
+            if (recentTopics.isNotEmpty()) {
+                item {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 4.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "Recently Added",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        if (topics.size > recentTopics.size) {
+                            TextButton(onClick = onOpenManage) {
+                                Text("See all")
+                            }
+                        }
+                    }
+                }
+                items(recentTopics, key = { "recent_${it.topic.id}" }) { item ->
+                    val badge = RevisionScheduleCalculator.badgeFor(item.schedule, today)
+                    val nextDate = RevisionScheduleCalculator.nextPendingDate(item.schedule)
+                    val subtitle = buildString {
+                        append(RevisionScheduleCalculator.badgeLabel(badge))
+                        if (nextDate != null) {
+                            append(" • Next: ")
+                            append(nextDate.format(displayDateFmt))
+                        }
+                        if (item.imagePaths.isNotEmpty()) {
+                            append(" • ")
+                            append(item.imagePaths.size)
+                            append(" image(s)")
+                        }
+                    }
+                    Card(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { onOpenTopic(item.topic.id) }
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(14.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = item.topic.title,
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.SemiBold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    text = subtitle,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                                contentDescription = "Open topic",
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
                         }
                     }
                 }
@@ -224,9 +383,10 @@ private fun AddTopicDialog(
     onSave: (String, String, List<String>, (String) -> Unit) -> Unit
 ) {
     val scope = rememberCoroutineScope()
-    var title by remember { mutableStateOf("") }
-    var bullets by remember { mutableStateOf("") }
-    var imagePaths by remember { mutableStateOf<List<String>>(emptyList()) }
+    var title by rememberSaveable { mutableStateOf("") }
+    var bullets by rememberSaveable { mutableStateOf("") }
+    var imagePaths by rememberSaveable(stateSaver = stringListSaver) { mutableStateOf(emptyList()) }
+    var isImportingImage by remember { mutableStateOf(false) }
     var viewerIndex by remember { mutableStateOf<Int?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
 
@@ -234,18 +394,24 @@ private fun AddTopicDialog(
         contract = ActivityResultContracts.PickVisualMedia()
     ) { uri ->
         if (uri != null) {
+            isImportingImage = true
+            error = null
             scope.launch {
-                val savedPath = imageStore.importFromUri(uri)
-                if (savedPath != null) imagePaths = imagePaths + savedPath
-                else error = "Could not attach image."
+                when (val result = imageStore.importFromUri(uri)) {
+                    is ImportImageResult.Success -> imagePaths = imagePaths + result.path
+                    is ImportImageResult.Error -> error = result.reason
+                }
+                isImportingImage = false
             }
         }
     }
 
     AlertDialog(
         onDismissRequest = {
-            if (imagePaths.isNotEmpty()) scope.launch { imageStore.deleteFiles(imagePaths) }
-            onDismiss()
+            if (!isImportingImage) {
+                if (imagePaths.isNotEmpty()) scope.launch { imageStore.deleteFiles(imagePaths) }
+                onDismiss()
+            }
         },
         title = { Text("Add New Topic") },
         text = {
@@ -268,14 +434,24 @@ private fun AddTopicDialog(
                     modifier = Modifier.fillMaxWidth()
                 )
                 OutlinedButton(
+                    enabled = !isImportingImage,
                     onClick = {
                         imagePicker.launch(
                             PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
                         )
                     }
                 ) {
-                    Icon(Icons.Default.AddPhotoAlternate, contentDescription = null, modifier = Modifier.padding(end = 6.dp))
-                    Text("Attach Image")
+                    if (isImportingImage) {
+                        CircularProgressIndicator(
+                            strokeWidth = 2.dp,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(Modifier.width(6.dp))
+                        Text("Attaching...")
+                    } else {
+                        Icon(Icons.Default.AddPhotoAlternate, contentDescription = null, modifier = Modifier.padding(end = 6.dp))
+                        Text("Attach Image")
+                    }
                 }
                 TopicImageStrip(
                     imagePaths = imagePaths,
@@ -293,15 +469,21 @@ private fun AddTopicDialog(
             }
         },
         confirmButton = {
-            Button(onClick = { onSave(title, bullets, imagePaths) { error = it } }) {
+            Button(
+                enabled = !isImportingImage,
+                onClick = { onSave(title, bullets, imagePaths) { error = it } }
+            ) {
                 Text("Save")
             }
         },
         dismissButton = {
-            TextButton(onClick = {
-                if (imagePaths.isNotEmpty()) scope.launch { imageStore.deleteFiles(imagePaths) }
-                onDismiss()
-            }) { Text("Cancel") }
+            TextButton(
+                enabled = !isImportingImage,
+                onClick = {
+                    if (imagePaths.isNotEmpty()) scope.launch { imageStore.deleteFiles(imagePaths) }
+                    onDismiss()
+                }
+            ) { Text("Cancel") }
         }
     )
 
@@ -320,15 +502,18 @@ private fun AddTopicDialog(
 @Composable
 fun ManageTopicsScreen(
     topics: List<TopicWithSchedule>,
+    deletedCount: Int,
     today: LocalDate,
     onBack: () -> Unit,
-    onOpenTopic: (String) -> Unit
+    onOpenTopic: (String) -> Unit,
+    onOpenDeleted: () -> Unit
 ) {
     var query by remember { mutableStateOf("") }
     var selectedFilter by remember { mutableStateOf<TopicRevisionBadge?>(null) }
+    var sortOrder by remember { mutableStateOf(TopicSortOrder.NEWEST) }
 
-    val filtered = remember(topics, query, selectedFilter, today) {
-        topics.filter { item ->
+    val filteredAndSorted = remember(topics, query, selectedFilter, sortOrder, today) {
+        val filtered = topics.filter { item ->
             val matchesQuery = query.isBlank() ||
                 item.topic.title.contains(query, ignoreCase = true) ||
                 item.topic.bulletPoints.contains(query, ignoreCase = true)
@@ -336,15 +521,39 @@ fun ManageTopicsScreen(
             val matchesFilter = selectedFilter == null || badge == selectedFilter
             matchesQuery && matchesFilter
         }
+        when (sortOrder) {
+            TopicSortOrder.NEWEST -> filtered.sortedWith(
+                compareByDescending<TopicWithSchedule> { it.topic.createdDate }.thenBy { it.topic.title.lowercase() }
+            )
+            TopicSortOrder.OLDEST -> filtered.sortedWith(
+                compareBy<TopicWithSchedule> { it.topic.createdDate }.thenBy { it.topic.title.lowercase() }
+            )
+            TopicSortOrder.TITLE -> filtered.sortedBy { it.topic.title.lowercase() }
+            TopicSortOrder.NEXT_DUE -> filtered.sortedWith(
+                compareBy<TopicWithSchedule> { RevisionScheduleCalculator.nextPendingDate(it.schedule) ?: LocalDate.MAX }
+                    .thenBy { it.topic.title.lowercase() }
+            )
+        }
     }
 
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("All Topics") },
+                title = { Text("All Topics (${topics.size})") },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                    }
+                },
+                actions = {
+                    IconButton(onClick = onOpenDeleted) {
+                        if (deletedCount > 0) {
+                            BadgedBox(badge = { Badge { Text(deletedCount.toString()) } }) {
+                                Icon(Icons.Default.DeleteOutline, contentDescription = "Deleted topics ($deletedCount)")
+                            }
+                        } else {
+                            Icon(Icons.Default.DeleteOutline, contentDescription = "Deleted topics")
+                        }
                     }
                 }
             )
@@ -364,6 +573,7 @@ fun ManageTopicsScreen(
                 modifier = Modifier.fillMaxWidth()
             )
             Spacer(Modifier.height(8.dp))
+            Text("Filter", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 item {
                     FilterChip(
@@ -380,22 +590,63 @@ fun ManageTopicsScreen(
                     )
                 }
             }
+            Spacer(Modifier.height(4.dp))
+            Text("Sort", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                items(TopicSortOrder.entries) { option ->
+                    FilterChip(
+                        selected = sortOrder == option,
+                        onClick = { sortOrder = option },
+                        label = { Text(option.label) }
+                    )
+                }
+            }
             Spacer(Modifier.height(8.dp))
-            LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(filtered, key = { it.topic.id }) { item ->
-                    val badge = RevisionScheduleCalculator.badgeFor(item.schedule, today)
-                    Card(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable { onOpenTopic(item.topic.id) }
-                    ) {
-                        Column(modifier = Modifier.padding(14.dp)) {
-                            Text(item.topic.title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                            val imgSuffix = if (item.imagePaths.isNotEmpty()) " • ${item.imagePaths.size} image(s)" else ""
-                            Text(
-                                "${RevisionScheduleCalculator.badgeLabel(badge)} • Added ${item.topic.createdDate.format(displayDateFmt)}$imgSuffix",
-                                style = MaterialTheme.typography.labelSmall
-                            )
+            if (filteredAndSorted.isEmpty()) {
+                Card(modifier = Modifier.fillMaxWidth()) {
+                    Column(modifier = Modifier.padding(20.dp)) {
+                        Text(
+                            text = if (topics.isEmpty()) "No topics saved yet."
+                            else "No topics match your current search or filter.",
+                            style = MaterialTheme.typography.bodyMedium
+                        )
+                    }
+                }
+            } else {
+                LazyColumn(
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    contentPadding = PaddingValues(bottom = 16.dp)
+                ) {
+                    items(filteredAndSorted, key = { it.topic.id }) { item ->
+                        val badge = RevisionScheduleCalculator.badgeFor(item.schedule, today)
+                        val nextDate = RevisionScheduleCalculator.nextPendingDate(item.schedule)
+                        val imgSuffix = if (item.imagePaths.isNotEmpty()) " • ${item.imagePaths.size} image(s)" else ""
+                        val nextSuffix = if (nextDate != null) " • Next ${nextDate.format(displayDateFmt)}" else ""
+                        Card(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { onOpenTopic(item.topic.id) }
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(14.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(item.topic.title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                                    Text(
+                                        "${RevisionScheduleCalculator.badgeLabel(badge)} • Added ${item.topic.createdDate.format(displayDateFmt)}$nextSuffix$imgSuffix",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = if (badge == TopicRevisionBadge.OVERDUE) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                                    contentDescription = "Read topic",
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
                         }
                     }
                 }
@@ -406,19 +657,140 @@ fun ManageTopicsScreen(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
+fun DeletedTopicsScreen(
+    deletedTopics: List<DeletedTopicEntity>,
+    onBack: () -> Unit,
+    onRestore: (DeletedTopicEntity, (SaveTopicResult) -> Unit) -> Unit,
+    onDeleteForever: (String) -> Unit
+) {
+    var statusMessage by remember { mutableStateOf<String?>(null) }
+    var pendingDeleteForever by remember { mutableStateOf<DeletedTopicEntity?>(null) }
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text("Deleted Topics") },
+                navigationIcon = {
+                    IconButton(onClick = onBack) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                    }
+                }
+            )
+        }
+    ) { padding ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(padding)
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Text(
+                "Recover deleted topic notes here. Images are removed from device storage when a topic is deleted.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            if (statusMessage != null) {
+                Text(statusMessage.orEmpty(), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+            }
+            if (deletedTopics.isEmpty()) {
+                Card(modifier = Modifier.fillMaxWidth()) {
+                    Column(modifier = Modifier.padding(20.dp)) {
+                        Text("Trash is empty.", style = MaterialTheme.typography.bodyMedium)
+                    }
+                }
+            } else {
+                LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    items(deletedTopics, key = { it.id }) { deleted ->
+                        val deletedDate = remember(deleted.deletedAtMs) {
+                            Instant.ofEpochMilli(deleted.deletedAtMs)
+                                .atZone(ZoneId.systemDefault())
+                                .toLocalDate()
+                                .format(displayDateFmt)
+                        }
+                        Card(modifier = Modifier.fillMaxWidth()) {
+                            Column(
+                                modifier = Modifier.padding(14.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Text(deleted.title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                                Text(
+                                    text = deleted.bulletPoints,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                Text(
+                                    text = "Added ${deleted.createdDate} • Deleted $deletedDate",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Button(onClick = {
+                                        onRestore(deleted) { result ->
+                                            statusMessage = when (result) {
+                                                is SaveTopicResult.Success -> "Restored \"${deleted.title}\"."
+                                                SaveTopicResult.DuplicateTitle -> "Cannot restore \"${deleted.title}\" because an active topic already has that title."
+                                                SaveTopicResult.EmptyFields -> "Cannot restore empty topic."
+                                            }
+                                        }
+                                    }) {
+                                        Icon(Icons.Default.RestoreFromTrash, contentDescription = null, modifier = Modifier.size(18.dp))
+                                        Spacer(Modifier.width(6.dp))
+                                        Text("Restore")
+                                    }
+                                    TextButton(onClick = { pendingDeleteForever = deleted }) {
+                                        Text("Delete Forever", color = MaterialTheme.colorScheme.error)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    pendingDeleteForever?.let { target ->
+        AlertDialog(
+            onDismissRequest = { pendingDeleteForever = null },
+            title = { Text("Delete permanently?") },
+            text = { Text("\"${target.title}\" will be removed permanently from Deleted Topics and cannot be recovered.") },
+            confirmButton = {
+                Button(onClick = {
+                    onDeleteForever(target.id)
+                    statusMessage = "Permanently deleted \"${target.title}\"."
+                    pendingDeleteForever = null
+                }) {
+                    Text("Delete")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingDeleteForever = null }) { Text("Cancel") }
+            }
+        )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
 fun ReadTopicScreen(
     item: TopicWithSchedule?,
+    history: List<RevisionHistoryEntity>,
     today: LocalDate,
     imageStore: TopicImageStore,
     aiCoordinator: AiInferenceCoordinator,
     aiMode: AiExecutionMode,
     onBack: () -> Unit,
     onEdit: () -> Unit,
-    onComplete: () -> Unit
+    onComplete: () -> Unit,
+    onReschedule: (RevisionStage, LocalDate) -> Unit
 ) {
     val scope = rememberCoroutineScope()
     var aiMessage by remember { mutableStateOf<String?>(null) }
     var viewerIndex by remember { mutableStateOf<Int?>(null) }
+    var rescheduleTarget by remember { mutableStateOf<Pair<RevisionStage, LocalDate>?>(null) }
 
     Scaffold(
         topBar = {
@@ -460,7 +832,7 @@ fun ReadTopicScreen(
                 Text(
                     "Status: ${RevisionScheduleCalculator.badgeLabel(badge)}",
                     style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.primary
+                    color = if (badge == TopicRevisionBadge.OVERDUE) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
                 )
             }
             item {
@@ -489,12 +861,30 @@ fun ReadTopicScreen(
                     modifier = Modifier.fillMaxWidth(),
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
                 ) {
-                    Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text("Revision Schedule (Day 1 / 3 / 7 / 14)", style = MaterialTheme.typography.labelLarge)
-                        Text("Day 1 (Study): ${item.schedule.dateAdded.format(displayDateFmt)}")
-                        Text("Day 3 (+2): ${item.schedule.firstDate.format(displayDateFmt)} — ${item.schedule.firstStatus}")
-                        Text("Day 7 (+6): ${item.schedule.secondDate.format(displayDateFmt)} — ${item.schedule.secondStatus}")
-                        Text("Day 14 (+13): ${item.schedule.thirdDate.format(displayDateFmt)} — ${item.schedule.thirdStatus}")
+                        Text(
+                            "Day 1 (Study): ${item.schedule.dateAdded.format(displayDateFmt)}",
+                            style = MaterialTheme.typography.bodyMedium
+                        )
+                        ScheduleStageRow(
+                            label = "Day 3 (+2)",
+                            date = item.schedule.firstDate,
+                            status = item.schedule.firstStatus,
+                            onReschedule = { rescheduleTarget = RevisionStage.FIRST to item.schedule.firstDate }
+                        )
+                        ScheduleStageRow(
+                            label = "Day 7 (+6)",
+                            date = item.schedule.secondDate,
+                            status = item.schedule.secondStatus,
+                            onReschedule = { rescheduleTarget = RevisionStage.SECOND to item.schedule.secondDate }
+                        )
+                        ScheduleStageRow(
+                            label = "Day 14 (+13)",
+                            date = item.schedule.thirdDate,
+                            status = item.schedule.thirdStatus,
+                            onReschedule = { rescheduleTarget = RevisionStage.THIRD to item.schedule.thirdDate }
+                        )
                     }
                 }
             }
@@ -527,6 +917,66 @@ fun ReadTopicScreen(
                     }
                 }
             }
+            item {
+                Card(modifier = Modifier.fillMaxWidth()) {
+                    Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Default.History, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text("Revision History", style = MaterialTheme.typography.labelLarge)
+                        }
+                        if (history.isEmpty()) {
+                            Text(
+                                "No completed revisions logged yet.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        } else {
+                            history.forEach { entry ->
+                                val stageTitle = runCatching {
+                                    RevisionScheduleCalculator.stageLabel(RevisionStage.valueOf(entry.stage))
+                                }.getOrDefault(entry.stage)
+                                val formattedDate = runCatching {
+                                    LocalDate.parse(entry.completedDate).format(displayDateFmt)
+                                }.getOrDefault(entry.completedDate)
+                                Text(
+                                    "• $stageTitle — completed $formattedDate",
+                                    style = MaterialTheme.typography.bodySmall
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    rescheduleTarget?.let { (stage, currentDate) ->
+        val initialMillis = remember(stage, currentDate) {
+            currentDate.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
+        }
+        val datePickerState = rememberDatePickerState(initialSelectedDateMillis = initialMillis)
+        DatePickerDialog(
+            onDismissRequest = { rescheduleTarget = null },
+            confirmButton = {
+                TextButton(onClick = {
+                    val millis = datePickerState.selectedDateMillis
+                    if (millis != null) {
+                        val pickedDate = Instant.ofEpochMilli(millis).atZone(ZoneOffset.UTC).toLocalDate()
+                        onReschedule(stage, pickedDate)
+                    }
+                    rescheduleTarget = null
+                }) {
+                    Text("Save Date")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { rescheduleTarget = null }) {
+                    Text("Cancel")
+                }
+            }
+        ) {
+            DatePicker(state = datePickerState)
         }
     }
 
@@ -538,6 +988,48 @@ fun ReadTopicScreen(
             title = item.topic.title,
             onDismiss = { viewerIndex = null }
         )
+    }
+}
+
+@Composable
+private fun ScheduleStageRow(
+    label: String,
+    date: LocalDate,
+    status: RevisionStatus,
+    onReschedule: () -> Unit
+) {
+    val statusText = when (status) {
+        RevisionStatus.COMPLETED -> "Completed"
+        RevisionStatus.OVERDUE -> "Overdue"
+        RevisionStatus.SCHEDULED -> "Scheduled"
+    }
+    val statusColor = when (status) {
+        RevisionStatus.COMPLETED -> MaterialTheme.colorScheme.primary
+        RevisionStatus.OVERDUE -> MaterialTheme.colorScheme.error
+        RevisionStatus.SCHEDULED -> MaterialTheme.colorScheme.onSurfaceVariant
+    }
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = "$label: ${date.format(displayDateFmt)}",
+                style = MaterialTheme.typography.bodyMedium
+            )
+            Text(
+                text = statusText,
+                style = MaterialTheme.typography.labelSmall,
+                color = statusColor
+            )
+        }
+        if (status != RevisionStatus.COMPLETED) {
+            TextButton(onClick = onReschedule) {
+                Icon(Icons.Default.DateRange, contentDescription = null, modifier = Modifier.size(16.dp))
+                Spacer(Modifier.width(4.dp))
+                Text("Reschedule")
+            }
+        }
     }
 }
 
@@ -555,11 +1047,13 @@ fun EditTopicScreen(
         return
     }
     val scope = rememberCoroutineScope()
-    var title by remember(item.topic.id) { mutableStateOf(item.topic.title) }
-    var bullets by remember(item.topic.id) { mutableStateOf(item.topic.bulletPoints) }
-    var imagePaths by remember(item.topic.id) { mutableStateOf(item.imagePaths) }
-    var removedExistingPaths by remember(item.topic.id) { mutableStateOf<List<String>>(emptyList()) }
-    var newlyAddedPaths by remember(item.topic.id) { mutableStateOf<List<String>>(emptyList()) }
+    var title by rememberSaveable(item.topic.id) { mutableStateOf(item.topic.title) }
+    var bullets by rememberSaveable(item.topic.id) { mutableStateOf(item.topic.bulletPoints) }
+    var imagePaths by rememberSaveable(item.topic.id, stateSaver = stringListSaver) { mutableStateOf(item.imagePaths) }
+    var removedExistingPaths by rememberSaveable(item.topic.id, stateSaver = stringListSaver) { mutableStateOf(emptyList()) }
+    var newlyAddedPaths by rememberSaveable(item.topic.id, stateSaver = stringListSaver) { mutableStateOf(emptyList()) }
+    var isImportingImage by remember { mutableStateOf(false) }
+    var showDeleteConfirm by remember { mutableStateOf(false) }
     var viewerIndex by remember { mutableStateOf<Int?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
 
@@ -567,14 +1061,17 @@ fun EditTopicScreen(
         contract = ActivityResultContracts.PickVisualMedia()
     ) { uri ->
         if (uri != null) {
+            isImportingImage = true
+            error = null
             scope.launch {
-                val savedPath = imageStore.importFromUri(uri)
-                if (savedPath != null) {
-                    imagePaths = imagePaths + savedPath
-                    newlyAddedPaths = newlyAddedPaths + savedPath
-                } else {
-                    error = "Could not attach image."
+                when (val result = imageStore.importFromUri(uri)) {
+                    is ImportImageResult.Success -> {
+                        imagePaths = imagePaths + result.path
+                        newlyAddedPaths = newlyAddedPaths + result.path
+                    }
+                    is ImportImageResult.Error -> error = result.reason
                 }
+                isImportingImage = false
             }
         }
     }
@@ -596,7 +1093,7 @@ fun EditTopicScreen(
                     }
                 },
                 actions = {
-                    IconButton(onClick = onDelete) {
+                    IconButton(onClick = { showDeleteConfirm = true }) {
                         Icon(Icons.Default.Delete, contentDescription = "Delete topic")
                     }
                 }
@@ -626,14 +1123,21 @@ fun EditTopicScreen(
                 modifier = Modifier.fillMaxWidth()
             )
             OutlinedButton(
+                enabled = !isImportingImage,
                 onClick = {
                     imagePicker.launch(
                         PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
                     )
                 }
             ) {
-                Icon(Icons.Default.AddPhotoAlternate, contentDescription = null, modifier = Modifier.padding(end = 6.dp))
-                Text("Add Image")
+                if (isImportingImage) {
+                    CircularProgressIndicator(strokeWidth = 2.dp, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("Attaching...")
+                } else {
+                    Icon(Icons.Default.AddPhotoAlternate, contentDescription = null, modifier = Modifier.padding(end = 6.dp))
+                    Text("Add Image")
+                }
             }
             TopicImageStrip(
                 imagePaths = imagePaths,
@@ -653,18 +1157,42 @@ fun EditTopicScreen(
             if (error != null) {
                 Text(error.orEmpty(), color = MaterialTheme.colorScheme.error)
             }
-            Button(onClick = {
-                onSave(title, bullets, imagePaths, removedExistingPaths) { res ->
-                    when (res) {
-                        is SaveTopicResult.Success -> onBack()
-                        SaveTopicResult.EmptyFields -> error = "Title and notes are required."
-                        SaveTopicResult.DuplicateTitle -> error = "A topic with this title already exists."
+            Button(
+                enabled = !isImportingImage,
+                onClick = {
+                    onSave(title, bullets, imagePaths, removedExistingPaths) { res ->
+                        when (res) {
+                            is SaveTopicResult.Success -> onBack()
+                            SaveTopicResult.EmptyFields -> error = "Title and notes are required."
+                            SaveTopicResult.DuplicateTitle -> error = "A topic with this title already exists."
+                        }
                     }
                 }
-            }) {
+            ) {
                 Text("Save Changes")
             }
         }
+    }
+
+    if (showDeleteConfirm) {
+        AlertDialog(
+            onDismissRequest = { showDeleteConfirm = false },
+            title = { Text("Move topic to Deleted Topics?") },
+            text = {
+                Text("\"${item.topic.title}\" notes can be recovered later from Deleted Topics. Attached image files will be removed from device storage.")
+            },
+            confirmButton = {
+                Button(onClick = {
+                    showDeleteConfirm = false
+                    onDelete()
+                }) {
+                    Text("Delete")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDeleteConfirm = false }) { Text("Cancel") }
+            }
+        )
     }
 
     viewerIndex?.let { index ->
@@ -683,7 +1211,9 @@ fun EditTopicScreen(
 fun SettingsScreen(
     currentMode: AiExecutionMode,
     currentEndpoint: String,
+    deletedCount: Int,
     onBack: () -> Unit,
+    onOpenDeleted: () -> Unit,
     onSaveSettings: (AiExecutionMode, String) -> Unit,
     onBuildBackupJson: suspend () -> Pair<String, Int>,
     onRestoreBackupJson: suspend (String) -> String
@@ -802,6 +1332,15 @@ fun SettingsScreen(
             }
             if (backupStatus != null) {
                 Text(backupStatus.orEmpty(), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+            }
+
+            HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
+
+            Text("Recovery", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+            OutlinedButton(onClick = onOpenDeleted) {
+                Icon(Icons.Default.DeleteOutline, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(6.dp))
+                Text(if (deletedCount > 0) "Deleted Topics ($deletedCount)" else "Deleted Topics")
             }
         }
     }

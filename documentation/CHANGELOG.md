@@ -30,4 +30,13 @@
 - Added `TopicRepository.restoreFromBackup(...)` (transactional, skips duplicate titles without overwriting existing notes) and orphaned image path return on delete.
 - Added `LocalBackupManagerTest.kt` (JVM JUnit, with `org.json:json` test dependency) and `DatabaseIntegrityTest.kt` (in-memory Room instrumented tests).
 
+### Stage 4 — Image Picker Fix, Home Topic Discovery, History, Rescheduling & Recovery (`enhanced/`)
+- Fixed `TopicImageStore.importFromUri(...)` to read picker `Uri` streams once into a local temp file, added API 28+ `ImageDecoder` fallback (without double-rotating EXIF), handled all EXIF flip/rotate orientations, added `renameTo` copy fallback, added `Log.e` diagnostics, and returned sealed `ImportImageResult` with user-readable failure reasons.
+- Added `isImportingImage` progress spinners and `rememberSaveable` draft retention in `AddTopicDialog` and `EditTopicScreen`, plus a delete confirmation dialog in `EditTopicScreen`.
+- Added a prominent **"Browse All Topics"** card (showing total saved count) and a **"Recently Added"** section on `DashboardScreen` for immediate one-tap access to new topics.
+- Added `TopicSortOrder` chips (`Newest`, `Oldest`, `Title A–Z`, `Next Due`), result empty state, and a Trash badge button in `ManageTopicsScreen`.
+- Added `DeletedTopicsScreen` (wired from `ManageTopicsScreen` and `SettingsScreen`) backed by `TopicRepository.restoreDeletedTopic(...)` and `permanentlyDeleteFromTrash(...)`.
+- Added `RevisionHistory` timeline and per-stage Material 3 `DatePickerDialog` rescheduling on `ReadTopicScreen` (refreshing overdue statuses and the home widget immediately).
+- Added pure `RevisionScheduleCalculator.stageLabel(...)` and `nextPendingDate(...)` helpers with matching JUnit coverage in `RevisionScheduleCalculatorTest.kt`.
+
 *(Note: Android Gradle compilation, emulator execution, and JUnit/Room tests must be run locally in Android Studio / CI, as this environment does not include the Android SDK or JDK.)*
