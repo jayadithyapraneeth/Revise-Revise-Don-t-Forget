@@ -134,4 +134,44 @@ class DatabaseIntegrityTest {
         assertEquals(LocalDate.of(2026, 1, 14), restored.schedule.secondDate)
         assertEquals(LocalDate.of(2026, 1, 21), restored.schedule.thirdDate)
     }
+
+    @Test
+    fun restoreDeletedTopic_restoresOriginalScheduleAndLogsRevisionHistory() = runBlocking {
+        val studyDate = LocalDate.of(2026, 2, 10)
+        val id = (repository.createTopic("Coroutines", "Structured concurrency", studyDate) as SaveTopicResult.Success).topicId
+
+        val day3 = LocalDate.of(2026, 2, 12)
+        val completed = repository.completeNextRevision(id, day3)
+        assertEquals(RevisionStage.FIRST, completed)
+        val historyBeforeDelete = repository.observeRevisionHistory(id).first()
+        assertEquals(1, historyBeforeDelete.size)
+        assertEquals(RevisionStage.FIRST.name, historyBeforeDelete.first().stage)
+
+        repository.deleteTopicWithUndoSnapshot(id)
+        val deleted = repository.observeDeletedTopics().first().single()
+
+        val restoreResult = repository.restoreDeletedTopic(deleted, today = LocalDate.of(2026, 2, 14))
+        assertTrue(restoreResult is SaveTopicResult.Success)
+        assertTrue(repository.observeDeletedTopics().first().isEmpty())
+
+        val restoredTopic = repository.getTopic((restoreResult as SaveTopicResult.Success).topicId)!!
+        assertEquals(studyDate, restoredTopic.schedule.dateAdded)
+        assertEquals(LocalDate.of(2026, 2, 12), restoredTopic.schedule.firstDate)
+        assertEquals(LocalDate.of(2026, 2, 16), restoredTopic.schedule.secondDate)
+        assertEquals(LocalDate.of(2026, 2, 23), restoredTopic.schedule.thirdDate)
+    }
+
+    @Test
+    fun restoreDeletedTopic_rejectsDuplicateActiveTitle() = runBlocking {
+        val id = (repository.createTopic("KMP", "Kotlin Multiplatform", LocalDate.of(2026, 3, 1)) as SaveTopicResult.Success).topicId
+        repository.deleteTopicWithUndoSnapshot(id)
+        val deleted = repository.observeDeletedTopics().first().single()
+
+        // Create a new active topic with the same title (different case)
+        repository.createTopic("kmp", "New notes", LocalDate.of(2026, 3, 2))
+
+        val restoreResult = repository.restoreDeletedTopic(deleted, LocalDate.of(2026, 3, 2))
+        assertEquals(SaveTopicResult.DuplicateTitle, restoreResult)
+        assertEquals(1, repository.observeDeletedTopics().first().size)
+    }
 }

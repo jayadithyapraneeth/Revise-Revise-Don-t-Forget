@@ -54,14 +54,23 @@ class DailyRevisionWorker(
 
     companion object {
         private const val UNIQUE_WORK_NAME = "daily_revision_check"
-        private const val DEFAULT_REMINDER_HOUR = 8 // 8:00 AM instead of midnight
+        const val DEFAULT_REMINDER_HOUR = 8 // 8:00 AM instead of midnight
+
+        /**
+         * Pure scheduling helper returning the positive minute delay until the next [reminderHour]:00.
+         */
+        internal fun computeInitialDelayMinutes(
+            now: LocalDateTime,
+            reminderHour: Int = DEFAULT_REMINDER_HOUR
+        ): Long {
+            val safeHour = reminderHour.coerceIn(0, 23)
+            var nextRun = now.withHour(safeHour).withMinute(0).withSecond(0).withNano(0)
+            if (!nextRun.isAfter(now)) nextRun = nextRun.plusDays(1)
+            return Duration.between(now, nextRun).toMinutes().coerceAtLeast(1L)
+        }
 
         fun schedulePeriodic(context: Context, reminderHour: Int = DEFAULT_REMINDER_HOUR) {
-            val now = LocalDateTime.now()
-            var nextRun = now.withHour(reminderHour).withMinute(0).withSecond(0).withNano(0)
-            if (!nextRun.isAfter(now)) nextRun = nextRun.plusDays(1)
-            val initialDelayMinutes = Duration.between(now, nextRun).toMinutes().coerceAtLeast(1)
-
+            val initialDelayMinutes = computeInitialDelayMinutes(LocalDateTime.now(), reminderHour)
             val request = PeriodicWorkRequestBuilder<DailyRevisionWorker>(24, TimeUnit.HOURS)
                 .setInitialDelay(initialDelayMinutes, TimeUnit.MINUTES)
                 .build()

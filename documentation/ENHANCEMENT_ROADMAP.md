@@ -41,12 +41,13 @@
 - Image viewer zooming/swiping, fixed no-manual-reschedule rule, offline `.gguf` SAF import (model name + size readout), and all JVM unit tests (`LocalModelCatalogTest`, `RevisionScheduleCalculatorTest`, `LocalBackupManagerTest`) verified passing on emulator/Android Studio.
 - Single runtime target (`io.github.ljcamargo:llamacpp-kotlin:0.5.3`) remains cleanly staged behind `GgufRuntimeBridge` until native AAR integration is opted in.
 
-### Stage 6 — Optional Remote Cloud AI Offload *(Implemented — ready to test on emulator)*
-- Added pure Kotlin `CloudAiContract` (HTTPS-only URL normalization, no credentials/cleartext, `/v1/summarize` + `/health` endpoints, JSON request/response validation, length caps) + `CloudAiContractTest.kt`.
-- Replaced the stub provider with a real OkHttp `RemoteCloudAiProvider` (strict timeouts, redirects disabled, 256 KB response limit, non-destructive read-only summaries, and `testConnection()` health check).
-- Updated `AiInferenceCoordinator` so `LOCAL_ONLY` never touches the network and `PREFER_CLOUD_OFFLOAD` falls back automatically to offline mode with an explicit reason if the server is unconfigured, offline, or returns an error.
-- Updated `SettingsScreen` (inline HTTPS validation + **Test Server** button + local-first clarity) and `ReadTopicScreen` (loading spinner + summary source readout).
-- Zero API keys, zero hardcoded server URLs, and zero Firebase/user auth required.
+### Stage 6 — Optional Remote Cloud AI Offload *(Verified on emulator)*
+- `CloudAiContractTest` passed; **Test Server** handled an unreachable dummy HTTPS URL gracefully; **AI Summary** fell back automatically to offline mode with an explicit explanation.
 
-### Stage 7 — Release Quality & Verification
-- Instrumented Compose UI tests, widget tests, background WorkManager tests, R8/ProGuard release rules, and battery/Doze checks across API 26–35.
+### Stage 7 — Release Quality & Verification *(Implemented — ready for final release checks)*
+- Hardened `app/proguard-rules.pro` for R8 release builds (Room entities/DAOs, WorkManager workers, `AppWidgetProvider`, OkHttp warnings, readable crash line numbers).
+- Cleaned `app/src/main/res/xml/backup_rules.xml` so API 26–30 Auto Backup explicitly includes only the database and preferences (excluding large `.gguf` model files by omission).
+- Extracted pure Kotlin `RevisionWidgetState.kt` and hardened `RevisionWidgetProvider.kt` (hides `<`/`>` buttons and clears stale `PendingIntent`s when `<= 1` actionable topic exists; deletes per-widget preferences in `onDeleted(...)`).
+- Extracted pure `DailyRevisionWorker.computeInitialDelayMinutes(...)` helper with `0..23` hour clamping.
+- Added `RevisionWidgetStateTest.kt`, `DailyRevisionWorkerTest.kt`, and expanded `DatabaseIntegrityTest.kt` (trash restore, duplicate-title protection, revision history logging).
+- Added `documentation/RELEASE_CHECKLIST.md` for final release, R8, Doze, widget, and offline verification.

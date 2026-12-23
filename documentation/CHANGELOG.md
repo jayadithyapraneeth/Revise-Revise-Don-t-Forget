@@ -55,4 +55,12 @@
 - Updated `SettingsScreen` with inline HTTPS URL validation and a **Test Server** button, and updated `ReadTopicScreen` with a busy spinner and summary source label on the read-only Assistant Note card.
 - Added `CloudAiContractTest.kt` covering URL validation, JSON contract parsing/clamping, and offline-first coordinator fallback behavior.
 
+### Stage 7 — Release Quality, Hardening & Verification (`enhanced/`)
+- Hardened `app/proguard-rules.pro` for R8/ProGuard release builds (Room, WorkManager, `AppWidgetProvider`, OkHttp, stacktrace line numbers).
+- Cleaned `app/src/main/res/xml/backup_rules.xml` so Auto Backup includes only the Room DB and preferences (excluding large `.gguf` files cleanly).
+- Extracted pure `RevisionWidgetState.kt` and hardened `RevisionWidgetProvider.kt` (hides `<`/`>` buttons and clears stale `PendingIntent`s when `<= 1` actionable item exists; cleans up per-widget SharedPreferences in `onDeleted`).
+- Extracted pure `DailyRevisionWorker.computeInitialDelayMinutes(...)` helper with `0..23` hour clamping.
+- Added `RevisionWidgetStateTest.kt` and `DailyRevisionWorkerTest.kt` (JVM JUnit), and added trash-restore/duplicate-title/revision-history tests to `DatabaseIntegrityTest.kt`.
+- Added `documentation/RELEASE_CHECKLIST.md` for pre-release verification across API 26–35.
+
 *(Note: Android Gradle compilation, emulator execution, and JUnit/Room tests must be run locally in Android Studio / CI, as this environment does not include the Android SDK or JDK.)*

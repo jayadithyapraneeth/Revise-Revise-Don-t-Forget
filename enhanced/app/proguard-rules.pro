@@ -1,4 +1,28 @@
-# ProGuard / R8 rules for Revise & Revise Enhanced
+# ProGuard / R8 release rules for Revise & Revise Enhanced
+
+# Keep Room generated database, entities, DAOs, and migrations
+-keep class * extends androidx.room.RoomDatabase
+-keep @androidx.room.Entity class * { *; }
 -keepclassmembers class * {
     @androidx.room.* <methods>;
 }
+
+# Keep WorkManager workers instantiated by reflection
+-keep class * extends androidx.work.ListenableWorker {
+    public <init>(android.content.Context, androidx.work.WorkerParameters);
+}
+
+# Keep AppWidgetProvider receiver
+-keep public class * extends android.appwidget.AppWidgetProvider {
+    public <init>();
+}
+
+# Suppress optional OkHttp platform/JVM warnings on Android release builds
+-dontwarn okhttp3.internal.platform.**
+-dontwarn org.conscrypt.**
+-dontwarn org.bouncycastle.**
+-dontwarn org.openjsse.**
+
+# Preserve source line numbers for readable crash reports without retaining local vars
+-keepattributes SourceFile,LineNumberTable
+-renamesourcefileattribute SourceFile
