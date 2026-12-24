@@ -5,12 +5,14 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.provider.Settings
+import android.text.format.DateFormat
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -40,7 +42,6 @@ import androidx.compose.material.icons.filled.FolderOpen
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.List
 import androidx.compose.material.icons.filled.MenuBook
-import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.RestoreFromTrash
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.AlertDialog
@@ -69,7 +70,9 @@ import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TimePicker
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -132,7 +135,7 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
 private val displayDateFmt = DateTimeFormatter.ofPattern("dd MMM yyyy")
-private val displayHourFmt = DateTimeFormatter.ofPattern("h:00 a")
+private val displayTimeFmt = DateTimeFormatter.ofPattern("h:mm a")
 
 private val stringListSaver = listSaver<List<String>, String>(
     save = { it },
@@ -1151,7 +1154,54 @@ fun EditTopicScreen(
     onSave: (String, String, List<String>, List<String>, (SaveTopicResult) -> Unit) -> Unit,
     onDelete: () -> Unit
 ) {
+    var isDeleting by remember { mutableStateOf(false) }
+
+    if (isDeleting) {
+        Scaffold(
+            topBar = {
+                TopAppBar(title = { Text("Deleting...") })
+            }
+        ) { padding ->
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(padding),
+                contentAlignment = Alignment.Center
+            ) {
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    CircularProgressIndicator()
+                    Text("Moving topic to Deleted Topics...", style = MaterialTheme.typography.bodyMedium)
+                }
+            }
+        }
+        return
+    }
+
     if (item == null) {
+        Scaffold(
+            topBar = {
+                TopAppBar(
+                    title = { Text("Edit Topic") },
+                    navigationIcon = {
+                        IconButton(onClick = onBack) {
+                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                        }
+                    }
+                )
+            }
+        ) { padding ->
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(padding),
+                contentAlignment = Alignment.Center
+            ) {
+                Text("Topic not found.", style = MaterialTheme.typography.bodyMedium)
+            }
+        }
         LaunchedEffect(Unit) { onBack() }
         return
     }
@@ -1192,7 +1242,7 @@ fun EditTopicScreen(
         onBack()
     }
 
-    BackHandler(enabled = !isImportingImage) {
+    BackHandler(enabled = !isImportingImage && !isDeleting) {
         cancelWithCleanup()
     }
 
@@ -1295,10 +1345,14 @@ fun EditTopicScreen(
                 Text("\"${item.topic.title}\" notes can be recovered later from Deleted Topics. Attached image files will be removed from device storage.")
             },
             confirmButton = {
-                Button(onClick = {
-                    showDeleteConfirm = false
-                    onDelete()
-                }) {
+                Button(
+                    enabled = !isDeleting,
+                    onClick = {
+                        isDeleting = true
+                        showDeleteConfirm = false
+                        onDelete()
+                    }
+                ) {
                     Text("Delete")
                 }
             },
@@ -1326,13 +1380,14 @@ fun SettingsScreen(
     currentEndpoint: String,
     currentRemindersEnabled: Boolean,
     currentReminderHour: Int,
+    currentReminderMinute: Int,
     deletedCount: Int,
     modelManager: LocalModelManager,
     cloudProvider: RemoteCloudAiProvider,
     onBack: () -> Unit,
     onOpenDeleted: () -> Unit,
     onSaveSettings: (AiExecutionMode, String) -> Unit,
-    onSaveReminderSettings: (Boolean, Int) -> Unit,
+    onSaveReminderSettings: (Boolean, Int, Int) -> Unit,
     onBuildBackupJson: suspend () -> Pair<String, Int>,
     onRestoreBackupJson: suspend (String) -> String,
     onSeedDebugTopics: suspend () -> Int,
@@ -1346,6 +1401,8 @@ fun SettingsScreen(
     var endpoint by remember { mutableStateOf(currentEndpoint) }
     var remindersEnabled by remember { mutableStateOf(currentRemindersEnabled) }
     var reminderHour by remember { mutableIntStateOf(currentReminderHour) }
+    var reminderMinute by remember { mutableIntStateOf(currentReminderMinute) }
+    var showTimePicker by remember { mutableStateOf(false) }
     var reminderSavedNotice by remember { mutableStateOf(false) }
     var hasNotificationPermission by remember {
         mutableStateOf(
@@ -1718,7 +1775,7 @@ fun SettingsScreen(
                             checked = remindersEnabled,
                             onCheckedChange = {
                                 remindersEnabled = it
-                                onSaveReminderSettings(it, reminderHour)
+                                onSaveReminderSettings(it, reminderHour, reminderMinute)
                                 reminderSavedNotice = true
                             }
                         )
@@ -1728,31 +1785,23 @@ fun SettingsScreen(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text(
-                            text = "Reminder time: ${LocalTime.of(reminderHour, 0).format(displayHourFmt)}",
-                            style = MaterialTheme.typography.bodyMedium
-                        )
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            IconButton(
-                                enabled = remindersEnabled,
-                                onClick = {
-                                    reminderHour = (reminderHour + 23) % 24
-                                    onSaveReminderSettings(remindersEnabled, reminderHour)
-                                    reminderSavedNotice = true
-                                }
-                            ) {
-                                Icon(Icons.Default.Remove, contentDescription = "Earlier hour")
-                            }
-                            IconButton(
-                                enabled = remindersEnabled,
-                                onClick = {
-                                    reminderHour = (reminderHour + 1) % 24
-                                    onSaveReminderSettings(remindersEnabled, reminderHour)
-                                    reminderSavedNotice = true
-                                }
-                            ) {
-                                Icon(Icons.Default.Add, contentDescription = "Later hour")
-                            }
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Reminder time: ${LocalTime.of(reminderHour, reminderMinute).format(displayTimeFmt)}",
+                                style = MaterialTheme.typography.bodyMedium
+                            )
+                            Text(
+                                text = "Runs daily around this time (Android battery optimization may delay it slightly when idle).",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Spacer(Modifier.width(8.dp))
+                        OutlinedButton(
+                            enabled = remindersEnabled,
+                            onClick = { showTimePicker = true }
+                        ) {
+                            Text("Change Time")
                         }
                     }
                     if (!hasNotificationPermission && remindersEnabled) {
@@ -1771,7 +1820,11 @@ fun SettingsScreen(
                         }
                     }
                     if (reminderSavedNotice) {
-                        Text("Reminder schedule updated.", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+                        Text(
+                            "Reminder scheduled for ${LocalTime.of(reminderHour, reminderMinute).format(displayTimeFmt)}.",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.primary
+                        )
                     }
                 }
             }
@@ -1881,6 +1934,42 @@ fun SettingsScreen(
             },
             dismissButton = {
                 TextButton(onClick = { pendingDeleteModel = null }) { Text("Cancel") }
+            }
+        )
+    }
+
+    if (showTimePicker) {
+        val timePickerState = rememberTimePickerState(
+            initialHour = reminderHour,
+            initialMinute = reminderMinute,
+            is24Hour = DateFormat.is24HourFormat(context)
+        )
+        AlertDialog(
+            onDismissRequest = { showTimePicker = false },
+            title = { Text("Set daily reminder time") },
+            text = {
+                Box(
+                    modifier = Modifier.fillMaxWidth(),
+                    contentAlignment = Alignment.Center
+                ) {
+                    TimePicker(state = timePickerState)
+                }
+            },
+            confirmButton = {
+                Button(onClick = {
+                    reminderHour = timePickerState.hour
+                    reminderMinute = timePickerState.minute
+                    onSaveReminderSettings(remindersEnabled, reminderHour, reminderMinute)
+                    reminderSavedNotice = true
+                    showTimePicker = false
+                }) {
+                    Text("Set Time")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showTimePicker = false }) {
+                    Text("Cancel")
+                }
             }
         )
     }

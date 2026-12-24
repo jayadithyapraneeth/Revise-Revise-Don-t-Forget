@@ -31,7 +31,12 @@ class DailyRevisionWorker(
 
         repository.refreshOverdueStatuses(today)
         val allTopics = repository.getAllTopics()
-        val stats = RevisionScheduleCalculator.computeDashboardStats(allTopics.map { it.schedule }, today)
+        val completedTodayIds = db.scheduleDao().getCompletedTopicIdsForDate(today.toString()).toSet()
+        val stats = RevisionScheduleCalculator.computeDashboardStats(
+            allTopics.map { it.schedule },
+            today,
+            completedTodayIds
+        )
         val dueTitles = allTopics
             .filter {
                 RevisionScheduleCalculator.isOverdue(it.schedule, today) ||
@@ -57,16 +62,36 @@ class DailyRevisionWorker(
     companion object {
         private const val UNIQUE_WORK_NAME = "daily_revision_check"
         const val DEFAULT_REMINDER_HOUR = 8 // 8:00 AM instead of midnight
+        const val DEFAULT_REMINDER_MINUTE = 0
 
         /**
-         * Pure scheduling helper returning the positive minute delay until the next [reminderHour]:00.
+         * Pure scheduling helper returning the positive second delay until the next
+         * [reminderHour]:[reminderMinute].
+         */
+        internal fun computeInitialDelaySeconds(
+            now: LocalDateTime,
+            reminderHour: Int = DEFAULT_REMINDER_HOUR,
+            reminderMinute: Int = DEFAULT_REMINDER_MINUTE
+        ): Long {
+            val safeHour = reminderHour.coerceIn(0, 23)
+            val safeMinute = reminderMinute.coerceIn(0, 59)
+            var nextRun = now.withHour(safeHour).withMinute(safeMinute).withSecond(0).withNano(0)
+            if (!nextRun.isAfter(now)) nextRun = nextRun.plusDays(1)
+            return Duration.between(now, nextRun).seconds.coerceAtLeast(1L)
+        }
+
+        /**
+         * Pure scheduling helper returning the positive minute delay until the next
+         * [reminderHour]:[reminderMinute].
          */
         internal fun computeInitialDelayMinutes(
             now: LocalDateTime,
-            reminderHour: Int = DEFAULT_REMINDER_HOUR
+            reminderHour: Int = DEFAULT_REMINDER_HOUR,
+            reminderMinute: Int = DEFAULT_REMINDER_MINUTE
         ): Long {
             val safeHour = reminderHour.coerceIn(0, 23)
-            var nextRun = now.withHour(safeHour).withMinute(0).withSecond(0).withNano(0)
+            val safeMinute = reminderMinute.coerceIn(0, 59)
+            var nextRun = now.withHour(safeHour).withMinute(safeMinute).withSecond(0).withNano(0)
             if (!nextRun.isAfter(now)) nextRun = nextRun.plusDays(1)
             return Duration.between(now, nextRun).toMinutes().coerceAtLeast(1L)
         }
@@ -74,14 +99,23 @@ class DailyRevisionWorker(
         fun schedulePeriodic(
             context: Context,
             reminderHour: Int = DEFAULT_REMINDER_HOUR,
+            reminderMinute: Int = DEFAULT_REMINDER_MINUTE,
             forceUpdate: Boolean = false
         ) {
-            val initialDelayMinutes = computeInitialDelayMinutes(LocalDateTime.now(), reminderHour)
+            val initialDelaySeconds = computeInitialDelaySeconds(
+                LocalDateTime.now(),
+                reminderHour,
+                reminderMinute
+            )
             val request = PeriodicWorkRequestBuilder<DailyRevisionWorker>(24, TimeUnit.HOURS)
-                .setInitialDelay(initialDelayMinutes, TimeUnit.MINUTES)
+                .setInitialDelay(initialDelaySeconds, TimeUnit.SECONDS)
                 .build()
 
-            val policy = if (forceUpdate) ExistingPeriodicWorkPolicy.UPDATE else ExistingPeriodicWorkPolicy.KEEP
+            val policy = if (forceUpdate) {
+                ExistingPeriodicWorkPolicy.CANCEL_AND_REENQUEUE
+            } else {
+                ExistingPeriodicWorkPolicy.KEEP
+            }
             WorkManager.getInstance(context).enqueueUniquePeriodicWork(
                 UNIQUE_WORK_NAME,
                 policy,

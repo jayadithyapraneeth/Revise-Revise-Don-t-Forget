@@ -71,6 +71,14 @@ fun AppNavHost(app: MindReminderApp) {
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
+    val safePopFrom: (String) -> Unit = { expectedRoute ->
+        if (navController.currentDestination?.route == expectedRoute &&
+            navController.previousBackStackEntry != null
+        ) {
+            navController.popBackStack()
+        }
+    }
+
     LaunchedEffect(today) {
         app.repository.refreshOverdueStatuses(today)
     }
@@ -118,7 +126,7 @@ fun AppNavHost(app: MindReminderApp) {
                 completedTodayIds = completedTodayIds,
                 deletedCount = deletedTopics.size,
                 today = today,
-                onBack = { navController.popBackStack() },
+                onBack = { safePopFrom(Routes.MANAGE) },
                 onOpenTopic = { topicId -> navController.navigate(Routes.read(topicId)) },
                 onOpenDeleted = { navController.navigate(Routes.DELETED) }
             )
@@ -127,7 +135,7 @@ fun AppNavHost(app: MindReminderApp) {
         composable(Routes.DELETED) {
             DeletedTopicsScreen(
                 deletedTopics = deletedTopics,
-                onBack = { navController.popBackStack() },
+                onBack = { safePopFrom(Routes.DELETED) },
                 onRestore = { deleted, onResult ->
                     scope.launch {
                         val res = app.repository.restoreDeletedTopic(deleted, today)
@@ -160,7 +168,7 @@ fun AppNavHost(app: MindReminderApp) {
                 imageStore = app.imageStore,
                 aiCoordinator = app.aiCoordinator,
                 aiMode = app.getAiExecutionMode(),
-                onBack = { navController.popBackStack() },
+                onBack = { safePopFrom(Routes.READ) },
                 onEdit = { navController.navigate(Routes.edit(topicId)) },
                 onComplete = {
                     scope.launch {
@@ -193,23 +201,25 @@ fun AppNavHost(app: MindReminderApp) {
             EditTopicScreen(
                 item = item,
                 imageStore = app.imageStore,
-                onBack = { navController.popBackStack() },
+                onBack = { safePopFrom(Routes.EDIT) },
                 onSave = { title, bullets, updatedPaths, removedPaths, onResult ->
                     scope.launch {
                         val res = app.repository.updateTopic(topicId, title, bullets, updatedPaths)
                         if (res is SaveTopicResult.Success) {
-                            app.imageStore.deleteFiles(removedPaths)
-                            RevisionWidgetProvider.refreshAll(app)
+                            app.cleanupDeletedTopicArtifacts(removedPaths)
                         }
                         onResult(res)
                     }
                 },
                 onDelete = {
                     scope.launch {
-                        val orphaned = app.repository.deleteTopicWithUndoSnapshot(topicId)
-                        app.imageStore.deleteFiles(orphaned)
-                        RevisionWidgetProvider.refreshAll(app)
-                        navController.popBackStack(Routes.DASHBOARD, inclusive = false)
+                        val orphaned = withContext(Dispatchers.IO) {
+                            app.repository.deleteTopicWithUndoSnapshot(topicId)
+                        }
+                        if (navController.currentDestination?.route == Routes.EDIT) {
+                            navController.popBackStack(Routes.DASHBOARD, inclusive = false)
+                        }
+                        app.cleanupDeletedTopicArtifacts(orphaned)
                     }
                 }
             )
@@ -221,17 +231,18 @@ fun AppNavHost(app: MindReminderApp) {
                 currentEndpoint = app.getOptionalCloudEndpoint().orEmpty(),
                 currentRemindersEnabled = app.areRemindersEnabled(),
                 currentReminderHour = app.getReminderHour(),
+                currentReminderMinute = app.getReminderMinute(),
                 deletedCount = deletedTopics.size,
                 modelManager = app.modelManager,
                 cloudProvider = app.cloudProvider,
-                onBack = { navController.popBackStack() },
+                onBack = { safePopFrom(Routes.SETTINGS) },
                 onOpenDeleted = { navController.navigate(Routes.DELETED) },
                 onSaveSettings = { mode, endpoint ->
                     app.setAiExecutionMode(mode)
                     app.setOptionalCloudEndpoint(endpoint)
                 },
-                onSaveReminderSettings = { enabled, hour ->
-                    app.setReminderSettings(enabled, hour)
+                onSaveReminderSettings = { enabled, hour, minute ->
+                    app.setReminderSettings(enabled, hour, minute)
                 },
                 onBuildBackupJson = {
                     withContext(Dispatchers.IO) {

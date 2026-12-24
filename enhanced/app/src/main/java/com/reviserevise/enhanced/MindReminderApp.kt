@@ -5,6 +5,7 @@ import android.content.ComponentCallbacks2
 import android.content.Context
 import com.reviserevise.enhanced.background.DailyRevisionWorker
 import com.reviserevise.enhanced.background.NotificationHelper
+import com.reviserevise.enhanced.widget.RevisionWidgetProvider
 import com.reviserevise.enhanced.data.ai.LlamaCppRuntimeBridge
 import com.reviserevise.enhanced.data.ai.LocalModelManager
 import com.reviserevise.enhanced.data.ai.RemoteCloudAiProvider
@@ -62,7 +63,7 @@ class MindReminderApp : Application() {
 
         NotificationHelper.createChannel(this)
         if (areRemindersEnabled()) {
-            DailyRevisionWorker.schedulePeriodic(this, getReminderHour())
+            DailyRevisionWorker.schedulePeriodic(this, getReminderHour(), getReminderMinute())
         }
 
         appScope.launch {
@@ -99,18 +100,31 @@ class MindReminderApp : Application() {
         prefs.edit().putString(KEY_CLOUD_ENDPOINT, endpoint.trim().ifEmpty { null }).apply()
     }
 
+    fun cleanupDeletedTopicArtifacts(orphanedPaths: List<String>) {
+        appScope.launch {
+            if (orphanedPaths.isNotEmpty()) {
+                runCatching { imageStore.deleteFiles(orphanedPaths) }
+            }
+            runCatching { RevisionWidgetProvider.refreshAll(this@MindReminderApp) }
+        }
+    }
+
     fun areRemindersEnabled(): Boolean = prefs.getBoolean(KEY_REMINDERS_ENABLED, true)
 
     fun getReminderHour(): Int = prefs.getInt(KEY_REMINDER_HOUR, DailyRevisionWorker.DEFAULT_REMINDER_HOUR).coerceIn(0, 23)
 
-    fun setReminderSettings(enabled: Boolean, hour: Int) {
+    fun getReminderMinute(): Int = prefs.getInt(KEY_REMINDER_MINUTE, DailyRevisionWorker.DEFAULT_REMINDER_MINUTE).coerceIn(0, 59)
+
+    fun setReminderSettings(enabled: Boolean, hour: Int, minute: Int = 0) {
         val safeHour = hour.coerceIn(0, 23)
+        val safeMinute = minute.coerceIn(0, 59)
         prefs.edit()
             .putBoolean(KEY_REMINDERS_ENABLED, enabled)
             .putInt(KEY_REMINDER_HOUR, safeHour)
+            .putInt(KEY_REMINDER_MINUTE, safeMinute)
             .apply()
         if (enabled) {
-            DailyRevisionWorker.schedulePeriodic(this, safeHour, forceUpdate = true)
+            DailyRevisionWorker.schedulePeriodic(this, safeHour, safeMinute, forceUpdate = true)
         } else {
             DailyRevisionWorker.cancelPeriodic(this)
         }
@@ -122,6 +136,7 @@ class MindReminderApp : Application() {
         private const val KEY_CLOUD_ENDPOINT = "optional_cloud_endpoint"
         const val KEY_REMINDERS_ENABLED = "reminders_enabled"
         private const val KEY_REMINDER_HOUR = "reminder_hour"
+        private const val KEY_REMINDER_MINUTE = "reminder_minute"
         const val KEY_ACTIVE_MODEL = "active_gguf_model"
     }
 }

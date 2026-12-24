@@ -30,4 +30,29 @@ class DailyRevisionWorkerTest {
         assertEquals(1L, DailyRevisionWorker.computeInitialDelayMinutes(late, reminderHour = -5))
         assertEquals((23L * 60L) + 1L, DailyRevisionWorker.computeInitialDelayMinutes(late, reminderHour = 29))
     }
+
+    @Test
+    fun computeInitialDelayMinutes_supportsMinutesAndClampsInvalidMinutes() {
+        val now = LocalDateTime.of(2026, 5, 1, 6, 30)
+        assertEquals(135L, DailyRevisionWorker.computeInitialDelayMinutes(now, reminderHour = 8, reminderMinute = 45))
+
+        val sameMinute = LocalDateTime.of(2026, 5, 1, 8, 45)
+        assertEquals(24L * 60L, DailyRevisionWorker.computeInitialDelayMinutes(sameMinute, reminderHour = 8, reminderMinute = 45))
+
+        val oneMinPast = LocalDateTime.of(2026, 5, 1, 8, 46)
+        assertEquals((23L * 60L) + 59L, DailyRevisionWorker.computeInitialDelayMinutes(oneMinPast, reminderHour = 8, reminderMinute = 45))
+
+        // Invalid minutes clamp safely to 0..59
+        assertEquals(90L, DailyRevisionWorker.computeInitialDelayMinutes(now, reminderHour = 8, reminderMinute = -10))
+        assertEquals(149L, DailyRevisionWorker.computeInitialDelayMinutes(now, reminderHour = 8, reminderMinute = 95))
+    }
+
+    @Test
+    fun computeInitialDelaySeconds_preservesSubMinutePrecision() {
+        val now = LocalDateTime.of(2026, 5, 1, 20, 9, 45)
+        assertEquals(75L, DailyRevisionWorker.computeInitialDelaySeconds(now, reminderHour = 20, reminderMinute = 11))
+
+        val exactSecond = LocalDateTime.of(2026, 5, 1, 20, 11, 0)
+        assertEquals(24L * 60L * 60L, DailyRevisionWorker.computeInitialDelaySeconds(exactSecond, reminderHour = 20, reminderMinute = 11))
+    }
 }
