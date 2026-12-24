@@ -18,9 +18,11 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.reviserevise.enhanced.MindReminderApp
+import com.reviserevise.enhanced.background.NotificationHelper
 import com.reviserevise.enhanced.data.backup.LocalBackupManager
 import com.reviserevise.enhanced.data.backup.ParseBackupResult
 import com.reviserevise.enhanced.data.repository.SaveTopicResult
+import com.reviserevise.enhanced.domain.schedule.RevisionScheduleCalculator
 import com.reviserevise.enhanced.ui.screens.DashboardScreen
 import com.reviserevise.enhanced.ui.screens.DeletedTopicsScreen
 import com.reviserevise.enhanced.ui.screens.EditTopicScreen
@@ -269,6 +271,40 @@ fun AppNavHost(app: MindReminderApp) {
                     val removed = app.repository.clearDebugWidgetTestTopics()
                     RevisionWidgetProvider.refreshAll(app)
                     removed
+                },
+                onSendTestNotification = {
+                    withContext(Dispatchers.IO) {
+                        NotificationHelper.createChannel(app)
+                        app.repository.refreshOverdueStatuses(today)
+                        val topics = app.repository.getAllTopics()
+                        val completedIds = app.database.scheduleDao().getCompletedTopicIdsForDate(today.toString()).toSet()
+                        val stats = RevisionScheduleCalculator.computeDashboardStats(
+                            topics.map { it.schedule },
+                            today,
+                            completedIds
+                        )
+                        val dueTitles = topics
+                            .filter {
+                                RevisionScheduleCalculator.isOverdue(it.schedule, today) ||
+                                    RevisionScheduleCalculator.isDueToday(it.schedule, today)
+                            }
+                            .map { it.topic.title }
+                        if (dueTitles.isEmpty()) {
+                            "No due or overdue topics right now. Tap \"Insert 3 Due Topics\" first."
+                        } else {
+                            val posted = NotificationHelper.showDailyDigest(
+                                context = app,
+                                dueCount = stats.dueTodayCount,
+                                overdueCount = stats.overdueCount,
+                                titles = dueTitles
+                            )
+                            if (posted) {
+                                "Notification posted! Pull down your notification shade to inspect it."
+                            } else {
+                                "Could not post notification. Enable notification permission in Android Settings first."
+                            }
+                        }
+                    }
                 },
                 onReleaseModel = { fileName ->
                     app.llamaBridge.releaseModel(fileName)

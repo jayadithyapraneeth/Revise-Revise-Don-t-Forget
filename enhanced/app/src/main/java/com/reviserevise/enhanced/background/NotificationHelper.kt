@@ -63,13 +63,13 @@ object NotificationHelper {
         return builder.build()
     }
 
-    fun showDailyDigest(context: Context, dueCount: Int, overdueCount: Int, titles: List<String>) {
+    fun showDailyDigest(context: Context, dueCount: Int, overdueCount: Int, titles: List<String>): Boolean {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             val granted = ContextCompat.checkSelfPermission(
                 context,
                 Manifest.permission.POST_NOTIFICATIONS
             ) == PackageManager.PERMISSION_GRANTED
-            if (!granted) return
+            if (!granted) return false
         }
 
         val intent = Intent(context, MainActivity::class.java).apply {
@@ -100,6 +100,8 @@ object NotificationHelper {
             .setContentIntent(pendingIntent)
             .build()
 
-        runCatching { NotificationManagerCompat.from(context).notify(NOTIFICATION_ID, notification) }
+        return runCatching {
+            NotificationManagerCompat.from(context).notify(NOTIFICATION_ID, notification)
+        }.isSuccess
     }
 }

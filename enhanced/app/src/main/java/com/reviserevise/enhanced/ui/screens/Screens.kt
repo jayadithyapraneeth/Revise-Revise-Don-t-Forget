@@ -1392,6 +1392,7 @@ fun SettingsScreen(
     onRestoreBackupJson: suspend (String) -> String,
     onSeedDebugTopics: suspend () -> Int,
     onClearDebugTopics: suspend () -> Int,
+    onSendTestNotification: suspend () -> String,
     onReleaseModel: suspend (String) -> Unit
 ) {
     val context = LocalContext.current
@@ -1879,7 +1880,7 @@ fun SettingsScreen(
                 HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
                 Text("Debug Testing (Debug Builds Only)", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                 Text(
-                    "Adds 3 sample topics (1 overdue, 2 due today) so you can test the Due list and widget < / > cycling immediately. Hidden in release APKs.",
+                    "Adds 3 sample topics (1 overdue, 2 due today) for testing the Due list, widget < / > cycling, and daily reminder notification without uninstalling the app. Hidden in release APKs.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -1888,7 +1889,7 @@ fun SettingsScreen(
                         scope.launch {
                             val added = onSeedDebugTopics()
                             debugStatus = if (added > 0) {
-                                "Added $added sample due/overdue topic(s). Check your home screen and widget!"
+                                "Added $added sample due/overdue topic(s). Check your home screen, widget, or preview notification!"
                             } else {
                                 "Sample test topics are already present."
                             }
@@ -1904,6 +1905,13 @@ fun SettingsScreen(
                     }) {
                         Text("Clear Test Topics")
                     }
+                }
+                OutlinedButton(onClick = {
+                    scope.launch {
+                        debugStatus = onSendTestNotification()
+                    }
+                }) {
+                    Text("Preview Notification Now")
                 }
                 if (debugStatus != null) {
                     Text(debugStatus.orEmpty(), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
