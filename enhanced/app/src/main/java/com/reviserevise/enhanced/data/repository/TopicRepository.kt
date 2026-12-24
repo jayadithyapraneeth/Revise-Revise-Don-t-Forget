@@ -3,6 +3,7 @@ package com.reviserevise.enhanced.data.repository
 import androidx.room.withTransaction
 import com.reviserevise.enhanced.data.backup.BackupTopicRecord
 import com.reviserevise.enhanced.data.backup.RestoreSummary
+import com.reviserevise.enhanced.data.local.AiSummaryEntity
 import com.reviserevise.enhanced.data.local.DailyStatsEntity
 import com.reviserevise.enhanced.data.local.DeletedTopicEntity
 import com.reviserevise.enhanced.data.local.EnhancedRevisionDatabase
@@ -11,6 +12,7 @@ import com.reviserevise.enhanced.data.local.RevisionScheduleEntity
 import com.reviserevise.enhanced.data.local.TopicAggregate
 import com.reviserevise.enhanced.data.local.TopicEntity
 import com.reviserevise.enhanced.data.local.TopicImageEntity
+import com.reviserevise.enhanced.domain.ai.StructuredSummaryResult
 import com.reviserevise.enhanced.domain.model.RevisionSchedule
 import com.reviserevise.enhanced.domain.model.RevisionStage
 import com.reviserevise.enhanced.domain.model.RevisionStatus
@@ -41,6 +43,7 @@ class TopicRepository(
 ) {
     private val topicDao = database.topicDao()
     private val scheduleDao = database.scheduleDao()
+    private val summaryDao = database.summaryDao()
     private val statsDao = database.statsDao()
 
     fun observeAllTopics(): Flow<List<TopicWithSchedule>> {
@@ -78,13 +81,60 @@ class TopicRepository(
         )
     }
 
+    suspend fun saveStructuredTopicSummary(
+        topicId: String,
+        result: StructuredSummaryResult,
+        today: LocalDate = LocalDate.now()
+    ) {
+        val cleanSummary = result.summary.trim()
+        if (cleanSummary.isEmpty()) return
+        topicDao.updateSummaryResult(
+            topicId = topicId,
+            summaryText = cleanSummary,
+            assignments = result.assignments.trim().ifEmpty { null },
+            pendingTasks = result.pendingTasks.trim().ifEmpty { null },
+            subjects = result.subjects.trim().ifEmpty { null },
+            status = SummaryStatus.READY.name,
+            updatedDate = today.toString()
+        )
+    }
+
+    suspend fun updateTopicSummaryStatus(topicId: String, status: SummaryStatus) {
+        topicDao.updateSummaryStatus(topicId, status.name)
+    }
+
     suspend fun clearTopicSummary(topicId: String) {
-        topicDao.updateSummary(
+        topicDao.updateSummaryResult(
             topicId = topicId,
             summaryText = null,
+            assignments = null,
+            pendingTasks = null,
+            subjects = null,
             status = SummaryStatus.NONE.name,
             updatedDate = null
         )
+    }
+
+    suspend fun getCachedDigest(type: String): AiSummaryEntity? = summaryDao.get(type)
+
+    suspend fun saveCachedDigest(
+        type: String,
+        text: String,
+        stateKey: String,
+        today: LocalDate = LocalDate.now()
+    ) {
+        summaryDao.upsert(
+            AiSummaryEntity(
+                summaryType = type,
+                summaryText = text,
+                stateKey = stateKey,
+                updatedDate = today.toString()
+            )
+        )
+    }
+
+    suspend fun clearCachedDigests() {
+        summaryDao.clearAll()
     }
 
     suspend fun createTopic(
@@ -145,6 +195,9 @@ class TopicRepository(
                     bulletPoints = cleanPoints,
                     contentHash = newHash,
                     summaryText = if (contentChanged) null else existing.topic.summaryText,
+                    assignments = if (contentChanged) null else existing.topic.assignments,
+                    pendingTasks = if (contentChanged) null else existing.topic.pendingTasks,
+                    subjects = if (contentChanged) null else existing.topic.subjects,
                     summaryUpdatedDate = if (contentChanged) null else existing.topic.summaryUpdatedDate,
                     summaryStatus = if (contentChanged) SummaryStatus.NONE.name else existing.topic.summaryStatus
                 )
@@ -227,7 +280,7 @@ class TopicRepository(
 
     /**
      * Restores validated backup records inside one transaction, skipping duplicate titles
-     * so existing local notes are never silently overwritten.
+     * so existing local topic content is never silently overwritten.
      */
     suspend fun restoreFromBackup(
         records: List<BackupTopicRecord>,

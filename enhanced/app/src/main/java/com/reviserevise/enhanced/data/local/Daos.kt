@@ -44,6 +44,20 @@ interface TopicDao {
     @Query("UPDATE topics SET summary_text = :summaryText, summary_status = :status, summary_updated_date = :updatedDate WHERE id = :topicId")
     suspend fun updateSummary(topicId: String, summaryText: String?, status: String, updatedDate: String?)
 
+    @Query("UPDATE topics SET summary_text = :summaryText, assignments = :assignments, pending_tasks = :pendingTasks, subjects = :subjects, summary_status = :status, summary_updated_date = :updatedDate WHERE id = :topicId")
+    suspend fun updateSummaryResult(
+        topicId: String,
+        summaryText: String?,
+        assignments: String?,
+        pendingTasks: String?,
+        subjects: String?,
+        status: String,
+        updatedDate: String?
+    )
+
+    @Query("UPDATE topics SET summary_status = :status WHERE id = :topicId")
+    suspend fun updateSummaryStatus(topicId: String, status: String)
+
     @Query("DELETE FROM topics WHERE id = :topicId")
     suspend fun deleteById(topicId: String)
 

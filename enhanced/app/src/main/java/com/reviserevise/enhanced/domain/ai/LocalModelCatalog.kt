@@ -105,14 +105,24 @@ object LocalModelCatalog {
 
     /**
      * Builds a non-destructive summarization prompt (preserves original MVP Qwen/Gemma formatting).
+     * When [structured] is true, asks for Summary, Assignments, Pending Tasks, and Subjects sections.
      */
     fun buildSummaryPrompt(
         title: String,
         bulletPoints: String,
-        family: PromptFamily
+        family: PromptFamily,
+        structured: Boolean = false
     ): Pair<String, String> {
-        val system = "You are a precise study assistant. Summarize these revision notes into concise bullet points without inventing facts."
-        val user = "Topic: ${title.trim()}\n\nNotes:\n${bulletPoints.trim()}"
+        val system = if (structured) {
+            "You are a precise study assistant. Extract facts strictly from the topic content without inventing anything. Reply using exactly these headings:\n### Summary\n### Assignments\n### Pending Tasks\n### Subjects\nWrite \"None\" for any section not present in the content."
+        } else {
+            "You are a precise study assistant. Summarize this revision topic into concise bullet points without inventing facts."
+        }
+        val user = if (structured) {
+            "Topic: ${title.trim()}\n\nContent:\n${bulletPoints.trim()}\n\nFormat:\n### Summary\n\n### Assignments\n\n### Pending Tasks\n\n### Subjects"
+        } else {
+            "Topic: ${title.trim()}\n\nContent:\n${bulletPoints.trim()}"
+        }
         return when (family) {
             PromptFamily.GEMMA -> {
                 val prompt = "<start_of_turn>system\n$system<end_of_turn>\n" +

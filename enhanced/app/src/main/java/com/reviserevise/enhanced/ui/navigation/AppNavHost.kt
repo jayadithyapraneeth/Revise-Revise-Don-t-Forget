@@ -22,6 +22,7 @@ import com.reviserevise.enhanced.background.NotificationHelper
 import com.reviserevise.enhanced.data.backup.LocalBackupManager
 import com.reviserevise.enhanced.data.backup.ParseBackupResult
 import com.reviserevise.enhanced.data.repository.SaveTopicResult
+import com.reviserevise.enhanced.domain.ai.SummaryDigestEngine
 import com.reviserevise.enhanced.domain.schedule.RevisionScheduleCalculator
 import com.reviserevise.enhanced.ui.screens.DashboardScreen
 import com.reviserevise.enhanced.ui.screens.DeletedTopicsScreen
@@ -53,6 +54,9 @@ fun AppNavHost(app: MindReminderApp) {
     val lifecycleOwner = LocalLifecycleOwner.current
     val allTopics by app.repository.observeAllTopics().collectAsState(initial = emptyList())
     val deletedTopics by app.repository.observeDeletedTopics().collectAsState(initial = emptyList())
+    val pinnedIds by app.pinnedTopicIds.collectAsState()
+    val activeGeneratingTopicId by app.activeGeneratingTopicId.collectAsState()
+    val summaryFeedbackByTopic by app.summaryFeedbackByTopic.collectAsState()
     var today by remember { mutableStateOf(LocalDate.now()) }
     val completedTodayIds by app.repository.observeCompletedTodayTopicIds(today).collectAsState(initial = emptySet())
 
@@ -97,6 +101,9 @@ fun AppNavHost(app: MindReminderApp) {
                         val res = app.repository.createTopic(title, bullets, today, imagePaths)
                         if (res is SaveTopicResult.Success) {
                             RevisionWidgetProvider.refreshAll(app)
+                            if (app.isAutoSummarizeEnabled()) {
+                                app.enqueueTopicSummary(res.topicId, title, bullets, today)
+                            }
                         }
                         onResult(res)
                     }
@@ -116,6 +123,25 @@ fun AppNavHost(app: MindReminderApp) {
                         RevisionWidgetProvider.refreshAll(app)
                     }
                 },
+                onPersistDigestCache = { type, text, stateKey ->
+                    scope.launch(Dispatchers.IO) {
+                        app.repository.saveCachedDigest(type, text, stateKey, today)
+                    }
+                },
+                onRefreshDigestCache = { type, targetTopics ->
+                    val digest = SummaryDigestEngine.aggregateDigest(
+                        title = if (type == SummaryDigestEngine.TYPE_ADDED_TODAY) "Today's New Topics" else "Today's Revisions",
+                        targetTopics = targetTopics
+                    )
+                    val stateKey = SummaryDigestEngine.buildScopedStateKey(type, targetTopics)
+                    scope.launch(Dispatchers.IO) {
+                        app.repository.saveCachedDigest(type, digest.body, stateKey, today)
+                    }
+                    digest
+                },
+                onGenerateMissingSummaries = { targetTopics ->
+                    app.enqueueMissingSummaries(targetTopics, today)
+                },
                 onOpenTopic = { topicId -> navController.navigate(Routes.read(topicId)) },
                 onOpenManage = { navController.navigate(Routes.MANAGE) },
                 onOpenSettings = { navController.navigate(Routes.SETTINGS) }
@@ -126,6 +152,7 @@ fun AppNavHost(app: MindReminderApp) {
             ManageTopicsScreen(
                 topics = allTopics,
                 completedTodayIds = completedTodayIds,
+                pinnedIds = pinnedIds,
                 deletedCount = deletedTopics.size,
                 today = today,
                 onBack = { safePopFrom(Routes.MANAGE) },
@@ -161,35 +188,40 @@ fun AppNavHost(app: MindReminderApp) {
         ) { entry ->
             val topicId = entry.arguments?.getString("topicId").orEmpty()
             val item = allTopics.firstOrNull { it.topic.id == topicId }
-            val history by app.repository.observeRevisionHistory(topicId).collectAsState(initial = emptyList())
+            val isPinned = topicId in pinnedIds
+            val isActivelyGenerating = activeGeneratingTopicId == topicId
+            val summaryFeedback = summaryFeedbackByTopic[topicId]
+
             ReadTopicScreen(
                 item = item,
-                history = history,
                 completedTodayIds = completedTodayIds,
                 today = today,
                 imageStore = app.imageStore,
-                aiCoordinator = app.aiCoordinator,
-                aiMode = app.getAiExecutionMode(),
+                isPinned = isPinned,
+                isActivelyGenerating = isActivelyGenerating,
+                summaryFeedback = summaryFeedback,
                 onBack = { safePopFrom(Routes.READ) },
                 onEdit = { navController.navigate(Routes.edit(topicId)) },
+                onTogglePin = { app.togglePinTopic(topicId) },
                 onComplete = {
                     scope.launch {
                         app.repository.completeNextRevision(topicId, today)
                         RevisionWidgetProvider.refreshAll(app)
                     }
                 },
-                onSaveSummary = { summaryText ->
-                    scope.launch {
-                        app.repository.saveTopicSummary(topicId, summaryText, today)
-                    }
-                },
-                onClearSummary = {
-                    scope.launch {
-                        app.repository.clearTopicSummary(topicId)
+                onGenerateSummary = {
+                    item?.let {
+                        app.enqueueTopicSummary(it.topic.id, it.topic.title, it.topic.bulletPoints, today)
                     }
                 },
                 onCancelSummary = {
-                    app.llamaBridge.requestCancel()
+                    app.cancelTopicSummary(topicId)
+                },
+                onClearSummary = {
+                    app.clearSummaryFeedback(topicId)
+                    scope.launch {
+                        app.repository.clearTopicSummary(topicId)
+                    }
                 }
             )
         }
@@ -209,6 +241,9 @@ fun AppNavHost(app: MindReminderApp) {
                         val res = app.repository.updateTopic(topicId, title, bullets, updatedPaths)
                         if (res is SaveTopicResult.Success) {
                             app.cleanupDeletedTopicArtifacts(removedPaths)
+                            if (app.isAutoSummarizeEnabled()) {
+                                app.enqueueTopicSummary(topicId, title, bullets, today)
+                            }
                         }
                         onResult(res)
                     }
@@ -221,7 +256,7 @@ fun AppNavHost(app: MindReminderApp) {
                         if (navController.currentDestination?.route == Routes.EDIT) {
                             navController.popBackStack(Routes.DASHBOARD, inclusive = false)
                         }
-                        app.cleanupDeletedTopicArtifacts(orphaned)
+                        app.cleanupDeletedTopicArtifacts(orphaned, deletedTopicId = topicId)
                     }
                 }
             )
@@ -231,6 +266,8 @@ fun AppNavHost(app: MindReminderApp) {
             SettingsScreen(
                 currentMode = app.getAiExecutionMode(),
                 currentEndpoint = app.getOptionalCloudEndpoint().orEmpty(),
+                currentAutoSummarize = app.isAutoSummarizeEnabled(),
+                currentSummaryStyle = app.getSummaryStyle(),
                 currentRemindersEnabled = app.areRemindersEnabled(),
                 currentReminderHour = app.getReminderHour(),
                 currentReminderMinute = app.getReminderMinute(),
@@ -242,6 +279,12 @@ fun AppNavHost(app: MindReminderApp) {
                 onSaveSettings = { mode, endpoint ->
                     app.setAiExecutionMode(mode)
                     app.setOptionalCloudEndpoint(endpoint)
+                },
+                onSaveAutoSummarize = { enabled ->
+                    app.setAutoSummarizeEnabled(enabled)
+                },
+                onSaveSummaryStyle = { style ->
+                    app.setSummaryStyle(style)
                 },
                 onSaveReminderSettings = { enabled, hour, minute ->
                     app.setReminderSettings(enabled, hour, minute)

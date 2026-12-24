@@ -34,6 +34,21 @@ enum class AiExecutionMode {
     PREFER_CLOUD_OFFLOAD
 }
 
+enum class SummaryStyle(val label: String, val description: String) {
+    AUTO_SMART(
+        label = "Auto (Smart)",
+        description = "Uses a short prompt for theory topics and 4-section extraction when task keywords appear."
+    ),
+    CONCISE(
+        label = "Concise",
+        description = "Always generates a quick overview and subjects (fastest, lowest battery use)."
+    ),
+    STRUCTURED_4_SECTION(
+        label = "Structured 4-Section",
+        description = "Always requests Summary, Assignments, Pending Tasks, and Subjects."
+    )
+}
+
 enum class TopicRevisionBadge {
     OVERDUE,
     DUE_TODAY,

@@ -36,6 +36,16 @@
             android:foregroundServiceType="dataSync"
             tools:node="merge" />
 
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.fileprovider"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/file_paths" />
+        </provider>
+
         <receiver
             android:name=".widget.RevisionWidgetProvider"
             android:exported="true">
@@ -43,6 +53,8 @@
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
                 <action android:name="com.reviserevise.enhanced.ACTION_NEXT" />
                 <action android:name="com.reviserevise.enhanced.ACTION_PREVIOUS" />
+                <action android:name="com.reviserevise.enhanced.ACTION_TOGGLE_PIN_MODE" />
+                <action android:name="com.reviserevise.enhanced.ACTION_COPY" />
             </intent-filter>
             <meta-data
                 android:name="android.appwidget.provider"

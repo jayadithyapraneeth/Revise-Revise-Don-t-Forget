@@ -253,6 +253,6 @@ class LlamaCppRuntimeBridge(
         private const val TAG = "LlamaCppRuntimeBridge"
         private const val CONTEXT_SIZE = 1024
         private const val BATCH_SIZE = 512
-        private const val MAX_PREDICT_TOKENS = 200
+        private const val MAX_PREDICT_TOKENS = 260
     }
 }

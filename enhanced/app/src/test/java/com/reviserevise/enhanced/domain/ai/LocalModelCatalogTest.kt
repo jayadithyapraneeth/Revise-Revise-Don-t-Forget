@@ -71,6 +71,21 @@ class LocalModelCatalogTest {
     }
 
     @Test
+    fun buildSummaryPrompt_structuredModeIncludesFourSections() {
+        val (prompt, stop) = LocalModelCatalog.buildSummaryPrompt(
+            title = "OS Lab",
+            bulletPoints = "- Submit scheduling report by Friday",
+            family = PromptFamily.CHAT_ML,
+            structured = true
+        )
+        assertTrue(prompt.contains("### Summary"))
+        assertTrue(prompt.contains("### Assignments"))
+        assertTrue(prompt.contains("### Pending Tasks"))
+        assertTrue(prompt.contains("### Subjects"))
+        assertEquals("<|im_end|>", stop)
+    }
+
+    @Test
     fun cleanGeneratedSummary_stripsStopTokensAndPrefixes() {
         val raw = "Summary: • First point\\n• Second point<|im_end|>"
         assertEquals(

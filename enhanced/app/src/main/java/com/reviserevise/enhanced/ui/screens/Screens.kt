@@ -1,8 +1,12 @@
 package com.reviserevise.enhanced.ui.screens
 
 import android.Manifest
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Build
 import android.provider.Settings
 import android.text.format.DateFormat
@@ -10,6 +14,7 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -31,29 +36,34 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.AddPhotoAlternate
+import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.FolderOpen
-import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.List
 import androidx.compose.material.icons.filled.MenuBook
+import androidx.compose.material.icons.filled.PhotoCamera
+import androidx.compose.material.icons.filled.PushPin
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.RestoreFromTrash
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -106,28 +116,26 @@ import com.reviserevise.enhanced.data.ai.ImportModelResult
 import com.reviserevise.enhanced.data.ai.LocalModelManager
 import com.reviserevise.enhanced.data.ai.RemoteCloudAiProvider
 import com.reviserevise.enhanced.data.local.DeletedTopicEntity
-import com.reviserevise.enhanced.data.local.RevisionHistoryEntity
 import com.reviserevise.enhanced.data.media.ImportImageResult
 import com.reviserevise.enhanced.data.media.TopicImageStore
 import com.reviserevise.enhanced.data.repository.CompletedRevisionToken
 import com.reviserevise.enhanced.data.repository.SaveTopicResult
-import com.reviserevise.enhanced.domain.ai.AiInferenceCoordinator
-import com.reviserevise.enhanced.domain.ai.AiInferenceOutcome
+import com.reviserevise.enhanced.domain.ai.AggregatedDigest
 import com.reviserevise.enhanced.domain.ai.CloudAiContract
 import com.reviserevise.enhanced.domain.ai.LocalModelCatalog
+import com.reviserevise.enhanced.domain.ai.SummaryDigestEngine
 import com.reviserevise.enhanced.domain.model.AiExecutionMode
-import com.reviserevise.enhanced.domain.model.RevisionStage
-import com.reviserevise.enhanced.domain.model.RevisionStatus
+import com.reviserevise.enhanced.domain.model.SummaryStatus
+import com.reviserevise.enhanced.domain.model.SummaryStyle
 import com.reviserevise.enhanced.domain.model.TopicRevisionBadge
 import com.reviserevise.enhanced.domain.model.TopicWithSchedule
 import com.reviserevise.enhanced.domain.schedule.RevisionScheduleCalculator
 import com.reviserevise.enhanced.ui.components.FullScreenImageViewerDialog
 import com.reviserevise.enhanced.ui.components.TopicImageStrip
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.io.File
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
@@ -146,7 +154,44 @@ private enum class TopicSortOrder(val label: String) {
     NEWEST("Newest"),
     OLDEST("Oldest"),
     TITLE("Title A–Z"),
-    NEXT_DUE("Next Due")
+    DUE_FIRST("Due First")
+}
+
+private fun copyPlainText(context: Context, label: String, text: String) {
+    val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+    clipboard?.setPrimaryClip(ClipData.newPlainText(label, text))
+}
+
+private fun shareTopic(
+    context: Context,
+    title: String,
+    bodyText: String,
+    imageUris: ArrayList<Uri>
+) {
+    val shareIntent = when {
+        imageUris.isEmpty() -> Intent(Intent.ACTION_SEND).apply {
+            type = "text/plain"
+            putExtra(Intent.EXTRA_SUBJECT, title)
+            putExtra(Intent.EXTRA_TEXT, bodyText)
+        }
+        imageUris.size == 1 -> Intent(Intent.ACTION_SEND).apply {
+            type = "image/jpeg"
+            putExtra(Intent.EXTRA_SUBJECT, title)
+            putExtra(Intent.EXTRA_TEXT, bodyText)
+            putExtra(Intent.EXTRA_STREAM, imageUris.first())
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        else -> Intent(Intent.ACTION_SEND_MULTIPLE).apply {
+            type = "image/jpeg"
+            putExtra(Intent.EXTRA_SUBJECT, title)
+            putExtra(Intent.EXTRA_TEXT, bodyText)
+            putParcelableArrayListExtra(Intent.EXTRA_STREAM, imageUris)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+    }
+    runCatching {
+        context.startActivity(Intent.createChooser(shareIntent, "Share topic"))
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -159,12 +204,17 @@ fun DashboardScreen(
     onAddTopic: (String, String, List<String>, (SaveTopicResult) -> Unit) -> Unit,
     onCompleteTopic: (String, (CompletedRevisionToken) -> Unit) -> Unit,
     onUndoCompletion: (CompletedRevisionToken) -> Unit,
+    onPersistDigestCache: (String, String, String) -> Unit,
+    onRefreshDigestCache: (String, List<TopicWithSchedule>) -> AggregatedDigest,
+    onGenerateMissingSummaries: (List<TopicWithSchedule>) -> Unit,
     onOpenTopic: (String) -> Unit,
     onOpenManage: () -> Unit,
     onOpenSettings: () -> Unit
 ) {
+    val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
+
     val stats = remember(topics, today, completedTodayIds) {
         RevisionScheduleCalculator.computeDashboardStats(
             topics.map { it.schedule },
@@ -173,6 +223,9 @@ fun DashboardScreen(
         )
     }
     val allDone = RevisionScheduleCalculator.isAllDoneForToday(stats)
+    val addedTodayTopics = remember(topics, today) {
+        topics.filter { it.topic.createdDate == today }
+    }
     val actionable = remember(topics, today, completedTodayIds) {
         topics.filter {
             val badge = RevisionScheduleCalculator.badgeFor(it.schedule, today, completedTodayIds)
@@ -184,7 +237,15 @@ fun DashboardScreen(
             .sortedWith(compareByDescending<TopicWithSchedule> { it.topic.createdDate }.thenBy { it.topic.title.lowercase() })
             .take(5)
     }
-    var showAddDialog by rememberSaveable { mutableStateOf(false) }
+
+    val addedTodayDigest = remember(addedTodayTopics) {
+        SummaryDigestEngine.aggregateDigest("Today's New Topics", addedTodayTopics)
+    }
+    val revisionTodayDigest = remember(actionable) {
+        SummaryDigestEngine.aggregateDigest("Today's Revisions", actionable)
+    }
+
+    var openDigestType by rememberSaveable { mutableStateOf<String?>(null) }
 
     Scaffold(
         snackbarHost = { SnackbarHost(snackbarHostState) },
@@ -200,18 +261,13 @@ fun DashboardScreen(
                     }
                 }
             )
-        },
-        floatingActionButton = {
-            FloatingActionButton(onClick = { showAddDialog = true }) {
-                Icon(Icons.Default.Add, contentDescription = "Add topic")
-            }
         }
     ) { padding ->
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 92.dp),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 28.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             item {
@@ -227,6 +283,71 @@ fun DashboardScreen(
                         }
                     }
                 }
+            }
+
+            // Two home-screen AI Summary digest cards (added today / due + overdue today)
+            item {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    DigestTriggerCard(
+                        modifier = Modifier.weight(1f),
+                        title = "New Topics AI",
+                        subtitle = if (addedTodayDigest.totalCount == 0) {
+                            "0 added today"
+                        } else {
+                            "${addedTodayDigest.readyCount}/${addedTodayDigest.totalCount} summarized"
+                        },
+                        isGenerating = addedTodayDigest.generatingCount > 0,
+                        onClick = {
+                            val key = SummaryDigestEngine.buildScopedStateKey(
+                                SummaryDigestEngine.TYPE_ADDED_TODAY,
+                                addedTodayTopics
+                            )
+                            onPersistDigestCache(SummaryDigestEngine.TYPE_ADDED_TODAY, addedTodayDigest.body, key)
+                            openDigestType = SummaryDigestEngine.TYPE_ADDED_TODAY
+                        }
+                    )
+                    DigestTriggerCard(
+                        modifier = Modifier.weight(1f),
+                        title = "Revisions AI",
+                        subtitle = if (revisionTodayDigest.totalCount == 0) {
+                            "0 due/overdue"
+                        } else {
+                            "${revisionTodayDigest.readyCount}/${revisionTodayDigest.totalCount} summarized"
+                        },
+                        isGenerating = revisionTodayDigest.generatingCount > 0,
+                        onClick = {
+                            val key = SummaryDigestEngine.buildScopedStateKey(
+                                SummaryDigestEngine.TYPE_REVISION_TODAY,
+                                actionable
+                            )
+                            onPersistDigestCache(SummaryDigestEngine.TYPE_REVISION_TODAY, revisionTodayDigest.body, key)
+                            openDigestType = SummaryDigestEngine.TYPE_REVISION_TODAY
+                        }
+                    )
+                }
+            }
+
+            // Thumb-friendly compact inline topic insertion composer on the Home screen
+            item {
+                InlineAddTopicCard(
+                    imageStore = imageStore,
+                    onSave = { title, bullets, imagePaths, onOutcome ->
+                        onAddTopic(title, bullets, imagePaths) { result ->
+                            onOutcome(result)
+                            if (result is SaveTopicResult.Success) {
+                                scope.launch {
+                                    snackbarHostState.showSnackbar(
+                                        message = "Topic \"$title\" saved",
+                                        duration = SnackbarDuration.Short
+                                    )
+                                }
+                            }
+                        }
+                    }
+                )
             }
 
             item {
@@ -258,8 +379,8 @@ fun DashboardScreen(
                                 color = MaterialTheme.colorScheme.onPrimaryContainer
                             )
                             Text(
-                                text = if (topics.isEmpty()) "No topics saved yet — tap + to add one"
-                                else "${topics.size} topic(s) • Read, search, sort & edit",
+                                text = if (topics.isEmpty()) "No topics saved yet — use Add Topic above"
+                                else "${topics.size} topic(s) • Read, search, sort, pin & edit",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.85f)
                             )
@@ -287,7 +408,7 @@ fun DashboardScreen(
                         Column(modifier = Modifier.padding(20.dp)) {
                             Text(
                                 if (allDone) "You finished all revisions scheduled for today."
-                                else "No revisions due right now. Add a topic to schedule Day 3 (+2), Day 7 (+6), and Day 14 (+13).",
+                                else "No revisions due right now. Add a topic above to build your daily revision habit.",
                                 style = MaterialTheme.typography.bodyMedium
                             )
                         }
@@ -360,13 +481,10 @@ fun DashboardScreen(
                 }
                 items(recentTopics, key = { "recent_${it.topic.id}" }) { item ->
                     val badge = RevisionScheduleCalculator.badgeFor(item.schedule, today, completedTodayIds)
-                    val nextDate = RevisionScheduleCalculator.nextPendingDate(item.schedule)
                     val subtitle = buildString {
                         append(RevisionScheduleCalculator.badgeLabel(badge))
-                        if (nextDate != null) {
-                            append(" • Next: ")
-                            append(nextDate.format(displayDateFmt))
-                        }
+                        append(" • Added ")
+                        append(item.topic.createdDate.format(displayDateFmt))
                         if (item.imagePaths.isNotEmpty()) {
                             append(" • ")
                             append(item.imagePaths.size)
@@ -410,21 +528,136 @@ fun DashboardScreen(
         }
     }
 
-    if (showAddDialog) {
-        AddTopicDialog(
-            imageStore = imageStore,
-            onDismiss = { showAddDialog = false },
-            onSave = { title, bullets, imagePaths, setError ->
-                onAddTopic(title, bullets, imagePaths) { result ->
-                    when (result) {
-                        is SaveTopicResult.Success -> showAddDialog = false
-                        SaveTopicResult.EmptyFields -> setError("Title and notes are required.")
-                        SaveTopicResult.DuplicateTitle -> setError("A topic with this title already exists.")
+    openDigestType?.let { digestType ->
+        val isAdded = digestType == SummaryDigestEngine.TYPE_ADDED_TODAY
+        val targetTopics = if (isAdded) addedTodayTopics else actionable
+        val digest = if (isAdded) addedTodayDigest else revisionTodayDigest
+
+        DigestSummaryDialog(
+            digest = digest,
+            onCopy = {
+                copyPlainText(context, digest.title, digest.body)
+                scope.launch {
+                    snackbarHostState.showSnackbar("AI summary copied", duration = SnackbarDuration.Short)
+                }
+            },
+            onRefresh = {
+                onRefreshDigestCache(digestType, targetTopics)
+            },
+            onGenerateMissing = {
+                onGenerateMissingSummaries(targetTopics)
+            },
+            onDismiss = { openDigestType = null }
+        )
+    }
+}
+
+@Composable
+private fun DigestTriggerCard(
+    modifier: Modifier = Modifier,
+    title: String,
+    subtitle: String,
+    isGenerating: Boolean,
+    onClick: () -> Unit
+) {
+    Card(
+        modifier = modifier.clickable(onClick = onClick),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            if (isGenerating) {
+                CircularProgressIndicator(strokeWidth = 2.dp, modifier = Modifier.size(18.dp))
+            } else {
+                Icon(
+                    imageVector = Icons.Default.AutoAwesome,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                    modifier = Modifier.size(20.dp)
+                )
+            }
+            Spacer(Modifier.width(8.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    color = MaterialTheme.colorScheme.onSecondaryContainer
+                )
+                Text(
+                    text = if (isGenerating) "Generating..." else subtitle,
+                    style = MaterialTheme.typography.labelSmall,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.8f)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun DigestSummaryDialog(
+    digest: AggregatedDigest,
+    onCopy: () -> Unit,
+    onRefresh: () -> Unit,
+    onGenerateMissing: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(digest.title, modifier = Modifier.weight(1f))
+                Row {
+                    IconButton(onClick = onRefresh) {
+                        Icon(Icons.Default.Refresh, contentDescription = "Refresh summary")
+                    }
+                    IconButton(onClick = onCopy) {
+                        Icon(Icons.Default.ContentCopy, contentDescription = "Copy AI summary")
                     }
                 }
             }
-        )
-    }
+        },
+        text = {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                if (digest.totalCount > 0) {
+                    Text(
+                        text = "${digest.readyCount}/${digest.totalCount} topic(s) summarized",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                Text(
+                    text = digest.body,
+                    style = MaterialTheme.typography.bodyMedium
+                )
+                if (digest.missingTopicIds.isNotEmpty()) {
+                    OutlinedButton(onClick = onGenerateMissing) {
+                        Icon(Icons.Default.AutoAwesome, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text("Generate Missing (${digest.missingTopicIds.size})")
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) { Text("Close") }
+        }
+    )
 }
 
 @Composable
@@ -436,16 +669,18 @@ private fun StatBlock(label: String, value: Int) {
 }
 
 @Composable
-private fun AddTopicDialog(
+private fun InlineAddTopicCard(
     imageStore: TopicImageStore,
-    onDismiss: () -> Unit,
-    onSave: (String, String, List<String>, (String) -> Unit) -> Unit
+    onSave: (String, String, List<String>, (SaveTopicResult) -> Unit) -> Unit
 ) {
     val scope = rememberCoroutineScope()
+    var isExpanded by rememberSaveable { mutableStateOf(false) }
     var title by rememberSaveable { mutableStateOf("") }
-    var bullets by rememberSaveable { mutableStateOf("") }
+    var content by rememberSaveable { mutableStateOf("") }
     var imagePaths by rememberSaveable(stateSaver = stringListSaver) { mutableStateOf(emptyList()) }
     var isImportingImage by remember { mutableStateOf(false) }
+    var pendingCameraPath by rememberSaveable { mutableStateOf<String?>(null) }
+    var pendingCameraUri by remember { mutableStateOf<Uri?>(null) }
     var viewerIndex by remember { mutableStateOf<Int?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
 
@@ -465,86 +700,170 @@ private fun AddTopicDialog(
         }
     }
 
-    AlertDialog(
-        onDismissRequest = {
-            if (!isImportingImage) {
-                if (imagePaths.isNotEmpty()) scope.launch { imageStore.deleteFiles(imagePaths) }
-                onDismiss()
-            }
-        },
-        title = { Text("Add New Topic") },
-        text = {
-            Column(
-                modifier = Modifier.verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                OutlinedTextField(
-                    value = title,
-                    onValueChange = { title = it; error = null },
-                    label = { Text("Title") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                OutlinedTextField(
-                    value = bullets,
-                    onValueChange = { bullets = it; error = null },
-                    label = { Text("Points to remember") },
-                    minLines = 4,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                OutlinedButton(
-                    enabled = !isImportingImage,
-                    onClick = {
-                        imagePicker.launch(
-                            PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
-                        )
-                    }
-                ) {
-                    if (isImportingImage) {
-                        CircularProgressIndicator(
-                            strokeWidth = 2.dp,
-                            modifier = Modifier.size(16.dp)
-                        )
-                        Spacer(Modifier.width(6.dp))
-                        Text("Attaching...")
-                    } else {
-                        Icon(Icons.Default.AddPhotoAlternate, contentDescription = null, modifier = Modifier.padding(end = 6.dp))
-                        Text("Attach Image")
-                    }
+    val cameraLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.TakePicture()
+    ) { success ->
+        val tempFile = pendingCameraPath?.let { File(it) }
+        val capturedUri = pendingCameraUri ?: tempFile?.let { Uri.fromFile(it) }
+        pendingCameraUri = null
+        pendingCameraPath = null
+        if (success && capturedUri != null) {
+            isImportingImage = true
+            error = null
+            scope.launch {
+                when (val result = imageStore.importFromUri(capturedUri)) {
+                    is ImportImageResult.Success -> imagePaths = imagePaths + result.path
+                    is ImportImageResult.Error -> error = result.reason
                 }
-                TopicImageStrip(
-                    imagePaths = imagePaths,
-                    imageStore = imageStore,
-                    onImageClick = { viewerIndex = it },
-                    onRemoveClick = { index ->
-                        val removed = imagePaths[index]
-                        imagePaths = imagePaths.filterIndexed { i, _ -> i != index }
-                        scope.launch { imageStore.deleteFiles(listOf(removed)) }
-                    }
-                )
-                if (error != null) {
-                    Text(error.orEmpty(), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.labelSmall)
-                }
+                tempFile?.delete()
+                isImportingImage = false
             }
-        },
-        confirmButton = {
-            Button(
-                enabled = !isImportingImage,
-                onClick = { onSave(title, bullets, imagePaths) { error = it } }
-            ) {
-                Text("Save")
-            }
-        },
-        dismissButton = {
-            TextButton(
-                enabled = !isImportingImage,
-                onClick = {
-                    if (imagePaths.isNotEmpty()) scope.launch { imageStore.deleteFiles(imagePaths) }
-                    onDismiss()
-                }
-            ) { Text("Cancel") }
+        } else {
+            tempFile?.delete()
         }
-    )
+    }
+
+    val resetComposer: (Boolean) -> Unit = { deleteImages ->
+        if (deleteImages && imagePaths.isNotEmpty()) {
+            val toDelete = imagePaths
+            scope.launch { imageStore.deleteFiles(toDelete) }
+        }
+        title = ""
+        content = ""
+        imagePaths = emptyList()
+        error = null
+        isExpanded = false
+    }
+
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Column(modifier = Modifier.padding(14.dp)) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable {
+                        if (!isImportingImage) isExpanded = !isExpanded
+                    },
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "Add New Topic",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Text(
+                        text = if (isExpanded) "Capture points and images directly here" else "Toggle to insert a topic with one hand",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                Switch(
+                    checked = isExpanded,
+                    enabled = !isImportingImage,
+                    onCheckedChange = { isExpanded = it }
+                )
+            }
+
+            AnimatedVisibility(visible = isExpanded) {
+                Column(
+                    modifier = Modifier.padding(top = 10.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    OutlinedTextField(
+                        value = title,
+                        onValueChange = { title = it; error = null },
+                        label = { Text("Topic title") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    OutlinedTextField(
+                        value = content,
+                        onValueChange = { content = it; error = null },
+                        label = { Text("Points to remember") },
+                        minLines = 3,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedButton(
+                            enabled = !isImportingImage,
+                            onClick = {
+                                val target = imageStore.createCameraCaptureUri()
+                                if (target == null) {
+                                    error = "Could not open camera storage."
+                                } else {
+                                    pendingCameraPath = target.first.absolutePath
+                                    pendingCameraUri = target.second
+                                    cameraLauncher.launch(target.second)
+                                }
+                            }
+                        ) {
+                            Icon(Icons.Default.PhotoCamera, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text("Camera")
+                        }
+                        OutlinedButton(
+                            enabled = !isImportingImage,
+                            onClick = {
+                                imagePicker.launch(
+                                    PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                                )
+                            }
+                        ) {
+                            if (isImportingImage) {
+                                CircularProgressIndicator(strokeWidth = 2.dp, modifier = Modifier.size(16.dp))
+                                Spacer(Modifier.width(6.dp))
+                                Text("Attaching...")
+                            } else {
+                                Icon(Icons.Default.AddPhotoAlternate, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Spacer(Modifier.width(6.dp))
+                                Text("Gallery")
+                            }
+                        }
+                    }
+                    TopicImageStrip(
+                        imagePaths = imagePaths,
+                        imageStore = imageStore,
+                        onImageClick = { viewerIndex = it },
+                        onRemoveClick = { index ->
+                            val removed = imagePaths[index]
+                            imagePaths = imagePaths.filterIndexed { i, _ -> i != index }
+                            scope.launch { imageStore.deleteFiles(listOf(removed)) }
+                        }
+                    )
+                    if (error != null) {
+                        Text(error.orEmpty(), color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.labelSmall)
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Button(
+                            enabled = !isImportingImage,
+                            modifier = Modifier.weight(1f),
+                            onClick = {
+                                onSave(title, content, imagePaths) { result ->
+                                    when (result) {
+                                        is SaveTopicResult.Success -> resetComposer(false)
+                                        SaveTopicResult.EmptyFields -> error = "Topic title and content are required."
+                                        SaveTopicResult.DuplicateTitle -> error = "A topic with this title already exists."
+                                    }
+                                }
+                            }
+                        ) {
+                            Text("Save Topic")
+                        }
+                        TextButton(
+                            enabled = !isImportingImage,
+                            onClick = { resetComposer(true) }
+                        ) {
+                            Text("Clear")
+                        }
+                    }
+                }
+            }
+        }
+    }
 
     viewerIndex?.let { index ->
         FullScreenImageViewerDialog(
@@ -562,6 +881,7 @@ private fun AddTopicDialog(
 fun ManageTopicsScreen(
     topics: List<TopicWithSchedule>,
     completedTodayIds: Set<String>,
+    pinnedIds: Set<String>,
     deletedCount: Int,
     today: LocalDate,
     onBack: () -> Unit,
@@ -589,7 +909,7 @@ fun ManageTopicsScreen(
                 compareBy<TopicWithSchedule> { it.topic.createdDate }.thenBy { it.topic.title.lowercase() }
             )
             TopicSortOrder.TITLE -> filtered.sortedBy { it.topic.title.lowercase() }
-            TopicSortOrder.NEXT_DUE -> filtered.sortedWith(
+            TopicSortOrder.DUE_FIRST -> filtered.sortedWith(
                 compareBy<TopicWithSchedule> { RevisionScheduleCalculator.nextPendingDate(it.schedule) ?: LocalDate.MAX }
                     .thenBy { it.topic.title.lowercase() }
             )
@@ -628,7 +948,7 @@ fun ManageTopicsScreen(
             OutlinedTextField(
                 value = query,
                 onValueChange = { query = it },
-                label = { Text("Search title or notes") },
+                label = { Text("Search topic title or content") },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth()
             )
@@ -679,9 +999,9 @@ fun ManageTopicsScreen(
                 ) {
                     items(filteredAndSorted, key = { it.topic.id }) { item ->
                         val badge = RevisionScheduleCalculator.badgeFor(item.schedule, today, completedTodayIds)
-                        val nextDate = RevisionScheduleCalculator.nextPendingDate(item.schedule)
+                        val isPinned = item.topic.id in pinnedIds
                         val imgSuffix = if (item.imagePaths.isNotEmpty()) " • ${item.imagePaths.size} image(s)" else ""
-                        val nextSuffix = if (nextDate != null) " • Next ${nextDate.format(displayDateFmt)}" else ""
+                        val pinSuffix = if (isPinned) " • Pinned" else ""
                         Card(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -696,9 +1016,17 @@ fun ManageTopicsScreen(
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(item.topic.title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                                     Text(
-                                        "${RevisionScheduleCalculator.badgeLabel(badge)} • Added ${item.topic.createdDate.format(displayDateFmt)}$nextSuffix$imgSuffix",
+                                        "${RevisionScheduleCalculator.badgeLabel(badge)} • Added ${item.topic.createdDate.format(displayDateFmt)}$pinSuffix$imgSuffix",
                                         style = MaterialTheme.typography.labelSmall,
                                         color = if (badge == TopicRevisionBadge.OVERDUE) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                                if (isPinned) {
+                                    Icon(
+                                        imageVector = Icons.Default.PushPin,
+                                        contentDescription = "Pinned to widget",
+                                        tint = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.size(18.dp).padding(end = 4.dp)
                                     )
                                 }
                                 Icon(
@@ -746,7 +1074,7 @@ fun DeletedTopicsScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Text(
-                "Recover deleted topic notes here. Images are removed from device storage when a topic is deleted.",
+                "Recover deleted topics here. Attached images are removed from device storage when a topic is deleted.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -841,47 +1169,39 @@ fun DeletedTopicsScreen(
 @Composable
 fun ReadTopicScreen(
     item: TopicWithSchedule?,
-    history: List<RevisionHistoryEntity>,
     completedTodayIds: Set<String>,
     today: LocalDate,
     imageStore: TopicImageStore,
-    aiCoordinator: AiInferenceCoordinator,
-    aiMode: AiExecutionMode,
+    isPinned: Boolean,
+    isActivelyGenerating: Boolean,
+    summaryFeedback: String?,
     onBack: () -> Unit,
     onEdit: () -> Unit,
+    onTogglePin: () -> Boolean,
     onComplete: () -> Unit,
-    onSaveSummary: (String) -> Unit,
-    onClearSummary: () -> Unit,
-    onCancelSummary: () -> Unit
+    onGenerateSummary: () -> Unit,
+    onCancelSummary: () -> Unit,
+    onClearSummary: () -> Unit
 ) {
+    val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    var aiMessage by remember(item?.topic?.id) { mutableStateOf(item?.topic?.summaryText) }
-    var aiSource by remember(item?.topic?.id) {
-        mutableStateOf(
-            if (!item?.topic?.summaryText.isNullOrBlank()) {
-                val updated = item?.topic?.summaryUpdatedDate?.format(displayDateFmt)
-                if (updated != null) "Saved $updated" else "Saved locally"
-            } else {
-                null
-            }
-        )
-    }
-    var isSummarizing by remember { mutableStateOf(false) }
-    var summaryJob by remember { mutableStateOf<Job?>(null) }
+    val snackbarHostState = remember { SnackbarHostState() }
     var viewerIndex by remember { mutableStateOf<Int?>(null) }
+    var showShareDialog by remember { mutableStateOf(false) }
 
-    LaunchedEffect(item?.topic?.summaryText, item?.topic?.summaryUpdatedDate) {
-        if (!isSummarizing && aiMessage.isNullOrBlank() && !item?.topic?.summaryText.isNullOrBlank()) {
-            aiMessage = item?.topic?.summaryText
-            val updated = item?.topic?.summaryUpdatedDate?.format(displayDateFmt)
-            aiSource = if (updated != null) "Saved $updated" else "Saved locally"
-        }
-    }
+    val isGenerating = isActivelyGenerating || item?.topic?.summaryStatus == SummaryStatus.GENERATING
 
     Scaffold(
+        snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
             TopAppBar(
-                title = { Text(item?.topic?.title ?: "Topic") },
+                title = {
+                    Text(
+                        text = item?.topic?.title ?: "Topic",
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
@@ -889,6 +1209,25 @@ fun ReadTopicScreen(
                 },
                 actions = {
                     if (item != null) {
+                        IconButton(onClick = {
+                            val nowPinned = onTogglePin()
+                            scope.launch {
+                                snackbarHostState.currentSnackbarData?.dismiss()
+                                snackbarHostState.showSnackbar(
+                                    message = if (nowPinned) "Pinned to home widget" else "Unpinned from home widget",
+                                    duration = SnackbarDuration.Short
+                                )
+                            }
+                        }) {
+                            Icon(
+                                imageVector = if (isPinned) Icons.Default.PushPin else Icons.Outlined.PushPin,
+                                contentDescription = if (isPinned) "Unpin from widget" else "Pin to widget",
+                                tint = if (isPinned) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
+                            )
+                        }
+                        IconButton(onClick = { showShareDialog = true }) {
+                            Icon(Icons.Default.Share, contentDescription = "Share topic")
+                        }
                         IconButton(onClick = onEdit) {
                             Icon(Icons.Default.Edit, contentDescription = "Edit topic")
                         }
@@ -914,22 +1253,56 @@ fun ReadTopicScreen(
             contentPadding = PaddingValues(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
+            // Habit-focused view: ONLY status and insertion date (no Revision Schedule or History)
             item {
-                Text(
-                    "Status: ${RevisionScheduleCalculator.badgeLabel(badge)}",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = if (badge == TopicRevisionBadge.OVERDUE) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
-                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "Status: ${RevisionScheduleCalculator.badgeLabel(badge)}",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = if (badge == TopicRevisionBadge.OVERDUE) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
+                    )
+                    Text(
+                        text = "Added ${item.topic.createdDate.format(displayDateFmt)}",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
             }
+
+            // Topic Content card with its own dedicated Copy button (excludes AI summary)
             item {
                 Card(modifier = Modifier.fillMaxWidth()) {
                     Column(modifier = Modifier.padding(16.dp)) {
-                        Text("Notes", style = MaterialTheme.typography.labelLarge)
-                        Spacer(Modifier.height(6.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text("Topic Content", style = MaterialTheme.typography.labelLarge)
+                            IconButton(onClick = {
+                                val textOnly = "${item.topic.title.trim()}\n\n${item.topic.bulletPoints.trim()}"
+                                copyPlainText(context, item.topic.title, textOnly)
+                                scope.launch {
+                                    snackbarHostState.currentSnackbarData?.dismiss()
+                                    snackbarHostState.showSnackbar("Topic content copied", duration = SnackbarDuration.Short)
+                                }
+                            }) {
+                                Icon(
+                                    imageVector = Icons.Default.ContentCopy,
+                                    contentDescription = "Copy topic content"
+                                )
+                            }
+                        }
+                        Spacer(Modifier.height(4.dp))
                         Text(item.topic.bulletPoints, style = MaterialTheme.typography.bodyLarge)
                     }
                 }
             }
+
             if (item.imagePaths.isNotEmpty()) {
                 item {
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -942,155 +1315,116 @@ fun ReadTopicScreen(
                     }
                 }
             }
-            item {
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
-                ) {
-                    Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("Revision Schedule (Day 1 / 3 / 7 / 14)", style = MaterialTheme.typography.labelLarge)
-                        Text(
-                            "Day 1 (Study): ${item.schedule.dateAdded.format(displayDateFmt)}",
-                            style = MaterialTheme.typography.bodyMedium
-                        )
-                        ScheduleStageRow(
-                            label = "Day 3 (+2)",
-                            date = item.schedule.firstDate,
-                            status = item.schedule.firstStatus
-                        )
-                        ScheduleStageRow(
-                            label = "Day 7 (+6)",
-                            date = item.schedule.secondDate,
-                            status = item.schedule.secondStatus
-                        )
-                        ScheduleStageRow(
-                            label = "Day 14 (+13)",
-                            date = item.schedule.thirdDate,
-                            status = item.schedule.thirdStatus
-                        )
-                        Text(
-                            "Fixed schedule: uncompleted stages roll over automatically as Overdue until revised.",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                }
-            }
+
             item {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button(onClick = onComplete, enabled = canComplete) {
                         Text(if (canComplete) "Mark Revision Complete" else "Not Due Today")
                     }
-                    if (isSummarizing) {
-                        OutlinedButton(
-                            onClick = {
-                                onCancelSummary()
-                                summaryJob?.cancel()
-                                summaryJob = null
-                                isSummarizing = false
-                                aiSource = null
-                                aiMessage = "Summary generation cancelled."
-                            }
-                        ) {
+                    if (isGenerating) {
+                        OutlinedButton(onClick = onCancelSummary) {
                             CircularProgressIndicator(strokeWidth = 2.dp, modifier = Modifier.size(16.dp))
                             Spacer(Modifier.width(6.dp))
                             Text("Cancel")
                         }
                     } else {
-                        OutlinedButton(
-                            onClick = {
-                                isSummarizing = true
-                                summaryJob = scope.launch {
-                                    try {
-                                        when (val outcome = aiCoordinator.summarize(item.topic.title, item.topic.bulletPoints, aiMode)) {
-                                            is AiInferenceOutcome.Success -> {
-                                                aiSource = outcome.result.source
-                                                aiMessage = outcome.result.summary
-                                                onSaveSummary(outcome.result.summary)
-                                            }
-                                            is AiInferenceOutcome.Unavailable -> {
-                                                aiSource = null
-                                                aiMessage = outcome.reason
-                                            }
-                                            is AiInferenceOutcome.Error -> {
-                                                aiSource = null
-                                                aiMessage = outcome.message
-                                            }
-                                        }
-                                    } catch (e: CancellationException) {
-                                        throw e
-                                    } finally {
-                                        isSummarizing = false
-                                        summaryJob = null
-                                    }
-                                }
-                            }
-                        ) {
+                        OutlinedButton(onClick = onGenerateSummary) {
                             Text("AI Summary")
                         }
                     }
                 }
             }
-            if (aiMessage != null) {
+
+            val savedSummary = item.topic.summaryText
+            val hasSummaryCard = !savedSummary.isNullOrBlank() || isGenerating || !summaryFeedback.isNullOrBlank()
+            if (hasSummaryCard) {
                 item {
                     Card(modifier = Modifier.fillMaxWidth()) {
-                        Column(modifier = Modifier.padding(14.dp)) {
+                        Column(
+                            modifier = Modifier.padding(14.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                val header = if (aiSource != null) {
-                                    "Assistant Note — $aiSource"
+                                val updatedLabel = item.topic.summaryUpdatedDate?.let { " • ${it.format(displayDateFmt)}" }.orEmpty()
+                                val header = if (isGenerating) {
+                                    "AI Summary — Generating..."
                                 } else {
-                                    "Assistant Note"
+                                    "AI Summary$updatedLabel"
                                 }
                                 Text(
-                                    text = "$header (does not edit your saved notes)",
-                                    style = MaterialTheme.typography.labelSmall,
+                                    text = header,
+                                    style = MaterialTheme.typography.labelLarge,
                                     modifier = Modifier.weight(1f)
                                 )
-                                TextButton(
-                                    onClick = {
-                                        aiMessage = null
-                                        aiSource = null
-                                        onClearSummary()
+                                if (!savedSummary.isNullOrBlank()) {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        IconButton(onClick = {
+                                            val summaryCopy = buildString {
+                                                append(savedSummary.trim())
+                                                if (!item.topic.assignments.isNullOrBlank()) {
+                                                    append("\n\nUpcoming Assignments:\n")
+                                                    append(item.topic.assignments.trim())
+                                                }
+                                                if (!item.topic.pendingTasks.isNullOrBlank()) {
+                                                    append("\n\nPending Tasks:\n")
+                                                    append(item.topic.pendingTasks.trim())
+                                                }
+                                                if (!item.topic.subjects.isNullOrBlank()) {
+                                                    append("\n\nSubjects:\n")
+                                                    append(item.topic.subjects.trim())
+                                                }
+                                            }
+                                            copyPlainText(context, "${item.topic.title} — AI Summary", summaryCopy)
+                                            scope.launch {
+                                                snackbarHostState.currentSnackbarData?.dismiss()
+                                                snackbarHostState.showSnackbar("AI summary copied", duration = SnackbarDuration.Short)
+                                            }
+                                        }) {
+                                            Icon(
+                                                imageVector = Icons.Default.ContentCopy,
+                                                contentDescription = "Copy AI summary"
+                                            )
+                                        }
+                                        TextButton(onClick = onClearSummary) {
+                                            Text("Clear")
+                                        }
                                     }
-                                ) {
-                                    Text("Clear")
                                 }
                             }
-                            Spacer(Modifier.height(4.dp))
-                            Text(aiMessage.orEmpty(), style = MaterialTheme.typography.bodyMedium)
-                        }
-                    }
-                }
-            }
-            item {
-                Card(modifier = Modifier.fillMaxWidth()) {
-                    Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Default.History, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Spacer(Modifier.width(6.dp))
-                            Text("Revision History", style = MaterialTheme.typography.labelLarge)
-                        }
-                        if (history.isEmpty()) {
-                            Text(
-                                "No completed revisions logged yet.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        } else {
-                            history.forEach { entry ->
-                                val stageTitle = runCatching {
-                                    RevisionScheduleCalculator.stageLabel(RevisionStage.valueOf(entry.stage))
-                                }.getOrDefault(entry.stage)
-                                val formattedDate = runCatching {
-                                    LocalDate.parse(entry.completedDate).format(displayDateFmt)
-                                }.getOrDefault(entry.completedDate)
+                            if (isGenerating && savedSummary.isNullOrBlank()) {
                                 Text(
-                                    "• $stageTitle — completed $formattedDate",
-                                    style = MaterialTheme.typography.bodySmall
+                                    "Running in the background — you can switch screens while this finishes.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            } else if (!savedSummary.isNullOrBlank()) {
+                                Text(savedSummary, style = MaterialTheme.typography.bodyMedium)
+                                if (!item.topic.assignments.isNullOrBlank()) {
+                                    Text("Upcoming Assignments", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
+                                    Text(item.topic.assignments, style = MaterialTheme.typography.bodySmall)
+                                }
+                                if (!item.topic.pendingTasks.isNullOrBlank()) {
+                                    Text("Pending Tasks", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
+                                    Text(item.topic.pendingTasks, style = MaterialTheme.typography.bodySmall)
+                                }
+                                if (!item.topic.subjects.isNullOrBlank()) {
+                                    Text("Subjects Covered", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
+                                    Text(item.topic.subjects, style = MaterialTheme.typography.bodySmall)
+                                }
+                                Text(
+                                    "Read-only summary (never edits your saved topic content).",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            } else if (!summaryFeedback.isNullOrBlank()) {
+                                Text(
+                                    summaryFeedback,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
                         }
@@ -1100,6 +1434,63 @@ fun ReadTopicScreen(
         }
     }
 
+    if (item != null && showShareDialog) {
+        var includeImages by remember { mutableStateOf(item.imagePaths.isNotEmpty()) }
+        AlertDialog(
+            onDismissRequest = { showShareDialog = false },
+            title = { Text("Share Topic") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        "Share \"${item.topic.title}\" and its content with another app.",
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                    if (item.imagePaths.isNotEmpty()) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { includeImages = !includeImages },
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Checkbox(
+                                checked = includeImages,
+                                onCheckedChange = { includeImages = it }
+                            )
+                            Spacer(Modifier.width(4.dp))
+                            Text(
+                                "Include attached images (${item.imagePaths.size})",
+                                style = MaterialTheme.typography.bodyMedium
+                            )
+                        }
+                    } else {
+                        Text(
+                            "No images attached to this topic (text only).",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                Button(onClick = {
+                    val shareText = "${item.topic.title.trim()}\n\n${item.topic.bulletPoints.trim()}"
+                    val uris = if (includeImages && item.imagePaths.isNotEmpty()) {
+                        imageStore.getShareableImageUris(item.imagePaths)
+                    } else {
+                        ArrayList()
+                    }
+                    shareTopic(context, item.topic.title, shareText, uris)
+                    showShareDialog = false
+                }) {
+                    Text("Share")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showShareDialog = false }) { Text("Cancel") }
+            }
+        )
+    }
+
     if (item != null && viewerIndex != null) {
         FullScreenImageViewerDialog(
             imagePaths = item.imagePaths,
@@ -1107,40 +1498,6 @@ fun ReadTopicScreen(
             imageStore = imageStore,
             title = item.topic.title,
             onDismiss = { viewerIndex = null }
-        )
-    }
-}
-
-@Composable
-private fun ScheduleStageRow(
-    label: String,
-    date: LocalDate,
-    status: RevisionStatus
-) {
-    val statusText = when (status) {
-        RevisionStatus.COMPLETED -> "Completed"
-        RevisionStatus.OVERDUE -> "Overdue"
-        RevisionStatus.SCHEDULED -> "Scheduled"
-    }
-    val statusColor = when (status) {
-        RevisionStatus.COMPLETED -> MaterialTheme.colorScheme.primary
-        RevisionStatus.OVERDUE -> MaterialTheme.colorScheme.error
-        RevisionStatus.SCHEDULED -> MaterialTheme.colorScheme.onSurfaceVariant
-    }
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Text(
-            text = "$label: ${date.format(displayDateFmt)}",
-            style = MaterialTheme.typography.bodyMedium
-        )
-        Text(
-            text = statusText,
-            style = MaterialTheme.typography.labelSmall,
-            fontWeight = FontWeight.SemiBold,
-            color = statusColor
         )
     }
 }
@@ -1205,6 +1562,7 @@ fun EditTopicScreen(
         LaunchedEffect(Unit) { onBack() }
         return
     }
+
     val scope = rememberCoroutineScope()
     var title by rememberSaveable(item.topic.id) { mutableStateOf(item.topic.title) }
     var bullets by rememberSaveable(item.topic.id) { mutableStateOf(item.topic.bulletPoints) }
@@ -1212,6 +1570,8 @@ fun EditTopicScreen(
     var removedExistingPaths by rememberSaveable(item.topic.id, stateSaver = stringListSaver) { mutableStateOf(emptyList()) }
     var newlyAddedPaths by rememberSaveable(item.topic.id, stateSaver = stringListSaver) { mutableStateOf(emptyList()) }
     var isImportingImage by remember { mutableStateOf(false) }
+    var pendingCameraPath by rememberSaveable(item.topic.id) { mutableStateOf<String?>(null) }
+    var pendingCameraUri by remember { mutableStateOf<Uri?>(null) }
     var showDeleteConfirm by remember { mutableStateOf(false) }
     var viewerIndex by remember { mutableStateOf<Int?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
@@ -1232,6 +1592,32 @@ fun EditTopicScreen(
                 }
                 isImportingImage = false
             }
+        }
+    }
+
+    val cameraLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.TakePicture()
+    ) { success ->
+        val tempFile = pendingCameraPath?.let { File(it) }
+        val capturedUri = pendingCameraUri ?: tempFile?.let { Uri.fromFile(it) }
+        pendingCameraUri = null
+        pendingCameraPath = null
+        if (success && capturedUri != null) {
+            isImportingImage = true
+            error = null
+            scope.launch {
+                when (val result = imageStore.importFromUri(capturedUri)) {
+                    is ImportImageResult.Success -> {
+                        imagePaths = imagePaths + result.path
+                        newlyAddedPaths = newlyAddedPaths + result.path
+                    }
+                    is ImportImageResult.Error -> error = result.reason
+                }
+                tempFile?.delete()
+                isImportingImage = false
+            }
+        } else {
+            tempFile?.delete()
         }
     }
 
@@ -1274,32 +1660,52 @@ fun EditTopicScreen(
             OutlinedTextField(
                 value = title,
                 onValueChange = { title = it; error = null },
-                label = { Text("Title") },
+                label = { Text("Topic title") },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth()
             )
             OutlinedTextField(
                 value = bullets,
                 onValueChange = { bullets = it; error = null },
-                label = { Text("Bullet Points") },
+                label = { Text("Points to remember") },
                 minLines = 6,
                 modifier = Modifier.fillMaxWidth()
             )
-            OutlinedButton(
-                enabled = !isImportingImage,
-                onClick = {
-                    imagePicker.launch(
-                        PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
-                    )
-                }
-            ) {
-                if (isImportingImage) {
-                    CircularProgressIndicator(strokeWidth = 2.dp, modifier = Modifier.size(16.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(
+                    enabled = !isImportingImage,
+                    onClick = {
+                        val target = imageStore.createCameraCaptureUri()
+                        if (target == null) {
+                            error = "Could not open camera storage."
+                        } else {
+                            pendingCameraPath = target.first.absolutePath
+                            pendingCameraUri = target.second
+                            cameraLauncher.launch(target.second)
+                        }
+                    }
+                ) {
+                    Icon(Icons.Default.PhotoCamera, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text("Attaching...")
-                } else {
-                    Icon(Icons.Default.AddPhotoAlternate, contentDescription = null, modifier = Modifier.padding(end = 6.dp))
-                    Text("Add Image")
+                    Text("Camera")
+                }
+                OutlinedButton(
+                    enabled = !isImportingImage,
+                    onClick = {
+                        imagePicker.launch(
+                            PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                        )
+                    }
+                ) {
+                    if (isImportingImage) {
+                        CircularProgressIndicator(strokeWidth = 2.dp, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text("Attaching...")
+                    } else {
+                        Icon(Icons.Default.AddPhotoAlternate, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text("Gallery")
+                    }
                 }
             }
             TopicImageStrip(
@@ -1326,7 +1732,7 @@ fun EditTopicScreen(
                     onSave(title, bullets, imagePaths, removedExistingPaths) { res ->
                         when (res) {
                             is SaveTopicResult.Success -> onBack()
-                            SaveTopicResult.EmptyFields -> error = "Title and notes are required."
+                            SaveTopicResult.EmptyFields -> error = "Topic title and content are required."
                             SaveTopicResult.DuplicateTitle -> error = "A topic with this title already exists."
                         }
                     }
@@ -1342,7 +1748,7 @@ fun EditTopicScreen(
             onDismissRequest = { showDeleteConfirm = false },
             title = { Text("Move topic to Deleted Topics?") },
             text = {
-                Text("\"${item.topic.title}\" notes can be recovered later from Deleted Topics. Attached image files will be removed from device storage.")
+                Text("\"${item.topic.title}\" can be recovered later from Deleted Topics. Attached image files will be removed from device storage.")
             },
             confirmButton = {
                 Button(
@@ -1378,6 +1784,8 @@ fun EditTopicScreen(
 fun SettingsScreen(
     currentMode: AiExecutionMode,
     currentEndpoint: String,
+    currentAutoSummarize: Boolean,
+    currentSummaryStyle: SummaryStyle,
     currentRemindersEnabled: Boolean,
     currentReminderHour: Int,
     currentReminderMinute: Int,
@@ -1387,6 +1795,8 @@ fun SettingsScreen(
     onBack: () -> Unit,
     onOpenDeleted: () -> Unit,
     onSaveSettings: (AiExecutionMode, String) -> Unit,
+    onSaveAutoSummarize: (Boolean) -> Unit,
+    onSaveSummaryStyle: (SummaryStyle) -> Unit,
     onSaveReminderSettings: (Boolean, Int, Int) -> Unit,
     onBuildBackupJson: suspend () -> Pair<String, Int>,
     onRestoreBackupJson: suspend (String) -> String,
@@ -1400,6 +1810,8 @@ fun SettingsScreen(
     val scope = rememberCoroutineScope()
     var mode by remember { mutableStateOf(currentMode) }
     var endpoint by remember { mutableStateOf(currentEndpoint) }
+    var autoSummarize by remember { mutableStateOf(currentAutoSummarize) }
+    var summaryStyle by remember { mutableStateOf(currentSummaryStyle) }
     var remindersEnabled by remember { mutableStateOf(currentRemindersEnabled) }
     var reminderHour by remember { mutableIntStateOf(currentReminderHour) }
     var reminderMinute by remember { mutableIntStateOf(currentReminderMinute) }
@@ -1656,10 +2068,69 @@ fun SettingsScreen(
                         Text(modelStatus.orEmpty(), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
                     }
                     Text(
-                        "AI summaries are strictly read-only and never overwrite your saved notes.",
+                        "AI summaries are strictly read-only and never overwrite your saved topic content.",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
+                }
+            }
+
+            HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
+
+            Text("AI Summary Preferences", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+            Card(modifier = Modifier.fillMaxWidth()) {
+                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("Auto-summarize on save/edit", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+                            Text(
+                                "Queues a background AI summary whenever you add or edit a topic. Runs while the app is open.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Spacer(Modifier.width(8.dp))
+                        Switch(
+                            checked = autoSummarize,
+                            onCheckedChange = {
+                                autoSummarize = it
+                                onSaveAutoSummarize(it)
+                            }
+                        )
+                    }
+                    HorizontalDivider()
+                    Text("Summary Style", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+                    SummaryStyle.entries.forEach { option ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable {
+                                    summaryStyle = option
+                                    onSaveSummaryStyle(option)
+                                },
+                            verticalAlignment = Alignment.Top
+                        ) {
+                            RadioButton(
+                                selected = summaryStyle == option,
+                                onClick = {
+                                    summaryStyle = option
+                                    onSaveSummaryStyle(option)
+                                }
+                            )
+                            Column(modifier = Modifier.weight(1f).padding(top = 10.dp)) {
+                                Text(option.label, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
+                                Text(
+                                    option.description,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                    }
                 }
             }
 
@@ -1834,7 +2305,7 @@ fun SettingsScreen(
 
             Text("Local Backup & Restore", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
             Text(
-                "Exports topics, notes, AI summaries, and exact Day 1 / 3 / 7 / 14 schedules as JSON using Android's file picker. Images stay stored safely on-device.",
+                "Exports saved topics, AI summaries, and revision states as JSON using Android's file picker. Images stay stored safely on-device.",
                 style = MaterialTheme.typography.bodySmall
             )
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1869,7 +2340,7 @@ fun SettingsScreen(
                 Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text("Revise & Revise • Version ${BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
                     Text(
-                        "Local-first & offline-ready: your topics, images, schedules, and optional GGUF models stay strictly on this device with no account or tracking.",
+                        "Local-first & offline-ready: your topics, images, revision states, and optional GGUF models stay strictly on this device with no account or tracking.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -1924,7 +2395,7 @@ fun SettingsScreen(
         AlertDialog(
             onDismissRequest = { pendingDeleteModel = null },
             title = { Text("Delete local model?") },
-            text = { Text("Remove \"$fileName\" from app storage to free up space? Your topics and notes will not be affected.") },
+            text = { Text("Remove \"$fileName\" from app storage to free up space? Your saved topics will not be affected.") },
             confirmButton = {
                 Button(onClick = {
                     scope.launch {

@@ -66,4 +66,37 @@ class RevisionWidgetStateTest {
         assertFalse(RevisionWidgetState.showNavigationControls(1))
         assertTrue(RevisionWidgetState.showNavigationControls(2))
     }
+
+    @Test
+    fun filterPinned_returnsOnlyMatchingTopicsSortedByTitle() {
+        val today = LocalDate.of(2026, 4, 10)
+        val alpha = makeItem("alpha", today).let { it.copy(topic = it.topic.copy(title = "Alpha")) }
+        val beta = makeItem("beta", today).let { it.copy(topic = it.topic.copy(title = "beta")) }
+        val gamma = makeItem("gamma", today).let { it.copy(topic = it.topic.copy(title = "Gamma")) }
+
+        assertTrue(RevisionWidgetState.filterPinned(listOf(alpha, beta, gamma), emptySet()).isEmpty())
+        val pinned = RevisionWidgetState.filterPinned(
+            listOf(gamma, beta, alpha),
+            setOf("gamma", "beta", "missing")
+        )
+        assertEquals(listOf("beta", "gamma"), pinned.map { it.topic.id })
+    }
+
+    @Test
+    fun formatCopyText_returnsTrimmedUserContentWithoutAiSummary() {
+        val today = LocalDate.of(2026, 4, 10)
+        val item = makeItem("t1", today).let {
+            it.copy(
+                topic = it.topic.copy(
+                    title = "  Graph BFS  ",
+                    bulletPoints = "  Uses a queue for shortest unweighted path.  ",
+                    summaryText = "AI summary that must not be copied"
+                )
+            )
+        }
+
+        val copied = RevisionWidgetState.formatCopyText(item)
+        assertEquals("Graph BFS\n\nUses a queue for shortest unweighted path.", copied)
+        assertFalse(copied.contains("AI summary"))
+    }
 }

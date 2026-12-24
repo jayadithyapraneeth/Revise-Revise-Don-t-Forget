@@ -1,6 +1,7 @@
 package com.reviserevise.enhanced.domain.ai
 
 import com.reviserevise.enhanced.domain.model.AiExecutionMode
+import com.reviserevise.enhanced.domain.model.SummaryStyle
 
 data class StructuredSummaryResult(
     val summary: String,
@@ -53,11 +54,12 @@ interface GgufRuntimeBridge {
 /**
  * Default local on-device GGUF provider.
  * Verifies device ABI support, model presence, and GGUF integrity before invoking [runtimeBridge].
- * Summaries are strictly read-only/non-destructive and never overwrite saved user notes.
+ * Summaries are strictly read-only/non-destructive and never overwrite saved topic content.
  */
 class LocalGgufAiProvider(
     private val snapshotProvider: () -> LocalModelSnapshot,
-    private val runtimeBridge: GgufRuntimeBridge? = null
+    private val runtimeBridge: GgufRuntimeBridge? = null,
+    private val summaryStyleProvider: () -> SummaryStyle = { SummaryStyle.AUTO_SMART }
 ) : AiInferenceProvider {
     override val name: String = "On-device GGUF"
 
@@ -93,8 +95,29 @@ class LocalGgufAiProvider(
         }
 
         val family = LocalModelCatalog.inferPromptFamily(modelName)
-        val (prompt, stopToken) = LocalModelCatalog.buildSummaryPrompt(title, bulletPoints, family)
-        return bridge.generateSummary(modelName, prompt, stopToken)
+        val structured = SummaryDigestEngine.shouldUseStructuredPrompt(
+            style = summaryStyleProvider(),
+            title = title,
+            content = bulletPoints
+        )
+        val (prompt, stopToken) = LocalModelCatalog.buildSummaryPrompt(
+            title = title,
+            bulletPoints = bulletPoints,
+            family = family,
+            structured = structured
+        )
+        val outcome = bridge.generateSummary(modelName, prompt, stopToken)
+        return if (structured && outcome is AiInferenceOutcome.Success) {
+            AiInferenceOutcome.Success(
+                SummaryDigestEngine.parseStructuredOutput(
+                    rawText = outcome.result.summary,
+                    stopToken = stopToken,
+                    source = outcome.result.source
+                )
+            )
+        } else {
+            outcome
+        }
     }
 }
 

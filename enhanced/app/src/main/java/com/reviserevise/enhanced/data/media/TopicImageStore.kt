@@ -8,6 +8,7 @@ import android.graphics.Matrix
 import android.net.Uri
 import android.os.Build
 import android.util.Log
+import androidx.core.content.FileProvider
 import androidx.exifinterface.media.ExifInterface
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -158,13 +159,46 @@ class TopicImageStore(private val context: Context) {
     }
 
     /**
-     * Sweeps leftover temporary import files if the app was killed mid-import.
+     * Creates a temporary FileProvider URI for delegating photo capture to the system camera.
+     */
+    fun createCameraCaptureUri(): Pair<File, Uri>? = runCatching {
+        val captureDir = File(context.cacheDir, CAMERA_CAPTURE_DIR_NAME)
+        if (!captureDir.exists()) captureDir.mkdirs()
+        val tempFile = File(captureDir, "cam_${UUID.randomUUID()}.jpg")
+        val uri = FileProvider.getUriForFile(context, fileProviderAuthority(), tempFile)
+        tempFile to uri
+    }.onFailure { e ->
+        Log.e(TAG, "Failed to create camera capture URI", e)
+    }.getOrNull()
+
+    /**
+     * Returns shareable FileProvider content URIs for valid saved topic images only.
+     */
+    fun getShareableImageUris(paths: Collection<String>): ArrayList<Uri> {
+        val uris = ArrayList<Uri>()
+        for (path in paths) {
+            val file = safeImageFile(path) ?: continue
+            if (!file.exists() || !file.isFile) continue
+            runCatching {
+                FileProvider.getUriForFile(context, fileProviderAuthority(), file)
+            }.onSuccess { uris.add(it) }
+        }
+        return uris
+    }
+
+    private fun fileProviderAuthority(): String = "${context.packageName}.fileprovider"
+
+    /**
+     * Sweeps leftover temporary import and camera-capture files if the app was killed mid-import.
      */
     fun cleanupOrphanedTempFiles() {
         runCatching {
             val cutoffMs = System.currentTimeMillis() - TEMP_STALE_MS
             context.cacheDir.listFiles()
                 ?.filter { it.isFile && it.name.startsWith("import_") && it.name.endsWith(".src") && it.lastModified() < cutoffMs }
+                ?.forEach { it.delete() }
+            File(context.cacheDir, CAMERA_CAPTURE_DIR_NAME).listFiles()
+                ?.filter { it.isFile && it.lastModified() < cutoffMs }
                 ?.forEach { it.delete() }
             imagesDir.listFiles()
                 ?.filter { it.isFile && it.name.endsWith(".tmp") && it.lastModified() < cutoffMs }
@@ -258,6 +292,7 @@ class TopicImageStore(private val context: Context) {
     companion object {
         private const val TAG = "TopicImageStore"
         const val IMAGES_DIR_NAME = "topic_images"
+        const val CAMERA_CAPTURE_DIR_NAME = "camera_captures"
         private const val MAX_EDGE_PX = 1600
         private const val JPEG_QUALITY = 82
         private const val TEMP_STALE_MS = 60L * 60L * 1000L // 1 hour

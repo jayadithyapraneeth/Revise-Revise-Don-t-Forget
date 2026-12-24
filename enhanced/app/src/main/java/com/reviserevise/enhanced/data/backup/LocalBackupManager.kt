@@ -32,7 +32,7 @@ data class RestoreSummary(
 
 /**
  * Local-first JSON backup serializer & validator (no cloud account or external server needed).
- * Preserves all topics, notes, AI summaries, and exact Day 1 / 3 / 7 / 14 schedule dates/statuses.
+ * Preserves all topics, topic content, AI summaries, and exact Day 1 / 3 / 7 / 14 schedule dates/statuses.
  */
 object LocalBackupManager {
     const val BACKUP_FORMAT_VERSION = 1
@@ -90,7 +90,7 @@ object LocalBackupManager {
                 val title = obj.optString("title", "").trim()
                 val bulletPoints = obj.optString("bulletPoints", "").trim()
                 if (title.isEmpty() || bulletPoints.isEmpty()) {
-                    return ParseBackupResult.Error("Topic at index $i is missing a title or notes.")
+                    return ParseBackupResult.Error("Topic at index $i is missing a title or content.")
                 }
 
                 val id = obj.optString("id", "").trim().ifEmpty { UUID.randomUUID().toString() }
