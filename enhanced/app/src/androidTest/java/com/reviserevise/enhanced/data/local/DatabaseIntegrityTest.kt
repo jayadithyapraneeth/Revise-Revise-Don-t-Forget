@@ -193,4 +193,45 @@ class DatabaseIntegrityTest {
         assertEquals(listOf("Real User Topic"), repository.getAllTopics().map { it.topic.title })
         assertTrue(repository.observeDeletedTopics().first().isEmpty())
     }
+
+    @Test
+    fun saveSummary_persistsClearsAndInvalidatesOnContentEdit() = runBlocking {
+        val today = LocalDate.of(2026, 7, 1)
+        val id = (repository.createTopic("HTTP/2", "Multiplexed streams", today) as SaveTopicResult.Success).topicId
+
+        repository.saveTopicSummary(id, "• Multiplexed\n• Header compression", today)
+        val saved = repository.getTopic(id)!!
+        assertEquals("• Multiplexed\n• Header compression", saved.topic.summaryText)
+        assertEquals(today, saved.topic.summaryUpdatedDate)
+
+        // Editing notes invalidates stale summary automatically
+        repository.updateTopic(id, "HTTP/2", "Multiplexed streams + server push")
+        val afterEdit = repository.getTopic(id)!!
+        assertNull(afterEdit.topic.summaryText)
+        assertNull(afterEdit.topic.summaryUpdatedDate)
+
+        // Re-save and clear explicitly
+        repository.saveTopicSummary(id, "Updated summary", today)
+        repository.clearTopicSummary(id)
+        assertNull(repository.getTopic(id)!!.topic.summaryText)
+    }
+
+    @Test
+    fun undoCompletedRevision_restoresExactPreviousStatusAndRemovesHistory() = runBlocking {
+        val studyDate = LocalDate.of(2026, 7, 1)
+        val today = LocalDate.of(2026, 7, 6) // Day 3 (Jul 3) is OVERDUE
+        val id = (repository.createTopic("Caching", "LRU vs LFU", studyDate) as SaveTopicResult.Success).topicId
+
+        val token = repository.completeNextRevisionWithUndo(id, today)!!
+        assertEquals(RevisionStage.FIRST, token.stage)
+        assertEquals(RevisionStatus.OVERDUE, token.previousStatus)
+        assertEquals(RevisionStatus.COMPLETED, repository.getTopic(id)!!.schedule.firstStatus)
+        assertTrue(id in repository.observeCompletedTodayTopicIds(today).first())
+
+        assertTrue(repository.undoCompletedRevision(token, today))
+        val reverted = repository.getTopic(id)!!
+        assertEquals(RevisionStatus.OVERDUE, reverted.schedule.firstStatus)
+        assertEquals(LocalDate.of(2026, 7, 3), reverted.schedule.firstDate)
+        assertTrue(repository.observeRevisionHistory(id).first().isEmpty())
+    }
 }

@@ -83,14 +83,16 @@ object NotificationHelper {
         )
 
         val summary = buildString {
-            if (overdueCount > 0 && dueCount > 0) append("$overdueCount overdue and $dueCount due today")
-            else if (overdueCount > 0) append("$overdueCount overdue revision(s)")
-            else append("$dueCount topic(s) due today")
+            val overdueLabel = if (overdueCount == 1) "1 overdue revision" else "$overdueCount overdue revisions"
+            val dueLabel = if (dueCount == 1) "1 topic due today" else "$dueCount topics due today"
+            if (overdueCount > 0 && dueCount > 0) append("$overdueLabel and $dueLabel")
+            else if (overdueCount > 0) append(overdueLabel)
+            else append(dueLabel)
         }
 
         val bullets = titles.take(6).joinToString("\n") { "• $it" }
         val notification = NotificationCompat.Builder(context, CHANNEL_ID)
-            .setSmallIcon(android.R.drawable.ic_menu_agenda)
+            .setSmallIcon(R.drawable.ic_notification_revise)
             .setContentTitle("Time to revise")
             .setContentText(summary)
             .setStyle(NotificationCompat.BigTextStyle().bigText(if (bullets.isNotEmpty()) "$summary\n\n$bullets" else summary))
@@ -98,6 +100,6 @@ object NotificationHelper {
             .setContentIntent(pendingIntent)
             .build()
 
-        NotificationManagerCompat.from(context).notify(NOTIFICATION_ID, notification)
+        runCatching { NotificationManagerCompat.from(context).notify(NOTIFICATION_ID, notification) }
     }
 }

@@ -29,6 +29,13 @@ sealed class SaveTopicResult {
     data object DuplicateTitle : SaveTopicResult()
 }
 
+data class CompletedRevisionToken(
+    val topicId: String,
+    val stage: RevisionStage,
+    val previousStatus: RevisionStatus,
+    val completedDate: LocalDate
+)
+
 class TopicRepository(
     private val database: EnhancedRevisionDatabase
 ) {
@@ -54,6 +61,30 @@ class TopicRepository(
 
     fun observeDeletedTopics(): Flow<List<DeletedTopicEntity>> {
         return topicDao.observeDeleted()
+    }
+
+    fun observeCompletedTodayTopicIds(today: LocalDate): Flow<Set<String>> {
+        return scheduleDao.observeCompletedTopicIdsForDate(today.toString()).map { it.toSet() }
+    }
+
+    suspend fun saveTopicSummary(topicId: String, summaryText: String, today: LocalDate = LocalDate.now()) {
+        val clean = summaryText.trim()
+        if (clean.isEmpty()) return
+        topicDao.updateSummary(
+            topicId = topicId,
+            summaryText = clean,
+            status = SummaryStatus.READY.name,
+            updatedDate = today.toString()
+        )
+    }
+
+    suspend fun clearTopicSummary(topicId: String) {
+        topicDao.updateSummary(
+            topicId = topicId,
+            summaryText = null,
+            status = SummaryStatus.NONE.name,
+            updatedDate = null
+        )
     }
 
     suspend fun createTopic(
@@ -113,6 +144,8 @@ class TopicRepository(
                     title = cleanTitle,
                     bulletPoints = cleanPoints,
                     contentHash = newHash,
+                    summaryText = if (contentChanged) null else existing.topic.summaryText,
+                    summaryUpdatedDate = if (contentChanged) null else existing.topic.summaryUpdatedDate,
                     summaryStatus = if (contentChanged) SummaryStatus.NONE.name else existing.topic.summaryStatus
                 )
             )
@@ -253,7 +286,8 @@ class TopicRepository(
             if (updated != domain) changed.add(updated.toEntity())
         }
 
-        val stats = RevisionScheduleCalculator.computeDashboardStats(normalizedDomain, today)
+        val completedTodayIds = scheduleDao.getCompletedTopicIdsForDate(today.toString()).toSet()
+        val stats = RevisionScheduleCalculator.computeDashboardStats(normalizedDomain, today, completedTodayIds)
         database.withTransaction {
             if (changed.isNotEmpty()) scheduleDao.updateAll(changed)
             statsDao.upsert(
@@ -268,9 +302,18 @@ class TopicRepository(
     }
 
     suspend fun completeNextRevision(topicId: String, today: LocalDate = LocalDate.now()): RevisionStage? {
+        return completeNextRevisionWithUndo(topicId, today)?.stage
+    }
+
+    suspend fun completeNextRevisionWithUndo(topicId: String, today: LocalDate = LocalDate.now()): CompletedRevisionToken? {
         val scheduleEntity = scheduleDao.getByTopicId(topicId) ?: return null
         val normalized = RevisionScheduleCalculator.applyOverdueRollover(scheduleEntity.toDomain(), today)
         val stage = RevisionScheduleCalculator.nextActionableStage(normalized, today) ?: return null
+        val previousStatus = when (stage) {
+            RevisionStage.FIRST -> normalized.firstStatus
+            RevisionStage.SECOND -> normalized.secondStatus
+            RevisionStage.THIRD -> normalized.thirdStatus
+        }
         val updated = RevisionScheduleCalculator.markStageComplete(normalized, stage) ?: return null
 
         database.withTransaction {
@@ -285,7 +328,35 @@ class TopicRepository(
             )
         }
         refreshOverdueStatuses(today)
-        return stage
+        return CompletedRevisionToken(
+            topicId = topicId,
+            stage = stage,
+            previousStatus = previousStatus,
+            completedDate = today
+        )
+    }
+
+    /**
+     * Reverts an accidental "Mark Complete" tap back to its exact previous status on the exact
+     * same scheduled Day 3 / Day 7 / Day 14 date (never alters scheduled dates).
+     */
+    suspend fun undoCompletedRevision(token: CompletedRevisionToken, today: LocalDate = LocalDate.now()): Boolean {
+        val existing = scheduleDao.getByTopicId(token.topicId)?.toDomain() ?: return false
+        val reverted = when (token.stage) {
+            RevisionStage.FIRST -> existing.copy(firstStatus = token.previousStatus)
+            RevisionStage.SECOND -> existing.copy(secondStatus = token.previousStatus)
+            RevisionStage.THIRD -> existing.copy(thirdStatus = token.previousStatus)
+        }
+        database.withTransaction {
+            scheduleDao.upsert(reverted.toEntity())
+            scheduleDao.deleteLatestHistoryEntry(
+                topicId = token.topicId,
+                stage = token.stage.name,
+                date = token.completedDate.toString()
+            )
+        }
+        refreshOverdueStatuses(today)
+        return true
     }
 
     /**

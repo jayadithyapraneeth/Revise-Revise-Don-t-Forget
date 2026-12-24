@@ -51,8 +51,25 @@ class LocalModelManager(private val context: Context) {
         }.getOrDefault(0L)
     }
 
+    private val prefs by lazy {
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+    }
+
+    fun getActiveModelFileName(): String? {
+        val installed = getInstalledModels()
+        if (installed.isEmpty()) return null
+        val saved = prefs.getString(KEY_ACTIVE_MODEL, null)
+        return installed.firstOrNull { it.fileName == saved }?.fileName ?: installed.first().fileName
+    }
+
+    fun setActiveModelFileName(fileName: String) {
+        prefs.edit().putString(KEY_ACTIVE_MODEL, fileName).apply()
+    }
+
     fun getSnapshot(): LocalModelSnapshot {
-        val installed = getInstalledModels().firstOrNull()
+        val installedList = getInstalledModels()
+        val preferred = prefs.getString(KEY_ACTIVE_MODEL, null)
+        val installed = installedList.firstOrNull { it.fileName == preferred } ?: installedList.firstOrNull()
         return LocalModelSnapshot(
             abiSupported = isAbiSupported(),
             installedModelName = installed?.fileName,
@@ -169,7 +186,23 @@ class LocalModelManager(private val context: Context) {
     suspend fun deleteModel(fileName: String): Boolean = withContext(Dispatchers.IO) {
         val safeTarget = safeModelFile(fileName) ?: return@withContext false
         if (!safeTarget.exists()) return@withContext false
-        safeTarget.delete()
+        val deleted = safeTarget.delete()
+        if (deleted && prefs.getString(KEY_ACTIVE_MODEL, null) == fileName) {
+            prefs.edit().remove(KEY_ACTIVE_MODEL).apply()
+        }
+        deleted
+    }
+
+    /**
+     * Sweeps leftover partial model import/download temp files if killed mid-transfer.
+     */
+    fun cleanupOrphanedTempFiles() {
+        runCatching {
+            val cutoffMs = System.currentTimeMillis() - TEMP_STALE_MS
+            modelsDir.listFiles()
+                ?.filter { it.isFile && it.name.endsWith(".tmp") && it.lastModified() < cutoffMs }
+                ?.forEach { it.delete() }
+        }
     }
 
     fun verifyGgufHeader(file: File): Boolean {
@@ -212,5 +245,8 @@ class LocalModelManager(private val context: Context) {
 
     companion object {
         private const val TAG = "LocalModelManager"
+        private const val PREFS_NAME = "revise_enhanced_prefs"
+        private const val KEY_ACTIVE_MODEL = "active_gguf_model"
+        private const val TEMP_STALE_MS = 2L * 60L * 60L * 1000L // 2 hours
     }
 }

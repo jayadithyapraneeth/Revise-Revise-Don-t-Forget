@@ -96,4 +96,23 @@ class RevisionScheduleCalculatorTest {
         val allDone = RevisionScheduleCalculator.markStageComplete(afterSecond, RevisionStage.THIRD)!!
         assertNull(RevisionScheduleCalculator.nextPendingDate(allDone))
     }
+
+    @Test
+    fun overdueCompletionToday_countsAsDoneTodayWhenIncludedInCompletedIds() {
+        val studyDate = LocalDate.of(2026, 8, 1)
+        val today = LocalDate.of(2026, 8, 6) // Day 3 was Aug 3 (overdue by 3 days)
+        val schedule = RevisionScheduleCalculator.createInitialSchedule("t6", studyDate)
+        val rolled = RevisionScheduleCalculator.applyOverdueRollover(schedule, today)
+        val completed = RevisionScheduleCalculator.markStageComplete(rolled, RevisionStage.FIRST)!!
+
+        // Without history IDs, scheduled date != today so Done Today would be missed
+        assertEquals(0, RevisionScheduleCalculator.computeDashboardStats(listOf(completed), today).completedTodayCount)
+
+        // With revision history ID for today, badge and stats accurately show Done Today
+        val ids = setOf("t6")
+        assertEquals(TopicRevisionBadge.DONE_TODAY, RevisionScheduleCalculator.badgeFor(completed, today, ids))
+        val stats = RevisionScheduleCalculator.computeDashboardStats(listOf(completed), today, ids)
+        assertEquals(1, stats.completedTodayCount)
+        assertTrue(RevisionScheduleCalculator.isAllDoneForToday(stats))
+    }
 }

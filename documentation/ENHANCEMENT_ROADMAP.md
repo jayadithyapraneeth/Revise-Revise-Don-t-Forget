@@ -57,3 +57,8 @@
 - Added `LlamaCppRuntimeBridge.kt` implementing `GgufRuntimeBridge`, serializing all native engine calls onto a single daemon thread behind a coroutine `Mutex` with detached-FD leak cleanup, OOM guards, and safe context release before model deletion.
 - Added `LocalModelCatalog.cleanGeneratedSummary(...)` and unit test coverage in `LocalModelCatalogTest.kt`.
 - Wired `LlamaCppRuntimeBridge` into `MindReminderApp.kt`, `AppNavHost.kt`, and `SettingsScreen` (safe release-before-delete).
+
+### Stage 9 — Release-Readiness Bug Fixes & Polish *(Implemented — ready to test on emulator/device)*
+- Fixed stale `today` across midnight, overdue-completion **Done Today** stats, `AddTopicDialog` rotation loss, `EditTopicScreen` Back-button image leak & composition-time `onBack()`, stale download status banners, and raw ISO date in Trash.
+- Persisted AI summaries in Room v1 (auto-invalidated on note edit, with **Clear** / **Cancel**), added `onTrimMemory()` model unloading, active `.gguf` model selector, orphaned temp-file cleanup, custom vector notification icon, daily reminder toggle/time controls with Android 13+ permission link, Dashboard **Undo** Snackbar, **About & Privacy** card, and `2.0.0-rc1` version bump.
+- Added matching JVM and Room integrity tests covering overdue completions, invalid backup dates, summary persistence/invalidation, and completion undo.

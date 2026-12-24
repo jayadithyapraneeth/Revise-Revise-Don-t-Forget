@@ -1,6 +1,7 @@
 package com.reviserevise.enhanced
 
 import android.app.Application
+import android.content.ComponentCallbacks2
 import android.content.Context
 import com.reviserevise.enhanced.background.DailyRevisionWorker
 import com.reviserevise.enhanced.background.NotificationHelper
@@ -13,6 +14,10 @@ import com.reviserevise.enhanced.data.repository.TopicRepository
 import com.reviserevise.enhanced.domain.ai.AiInferenceCoordinator
 import com.reviserevise.enhanced.domain.ai.LocalGgufAiProvider
 import com.reviserevise.enhanced.domain.model.AiExecutionMode
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 
 class MindReminderApp : Application() {
 
@@ -37,6 +42,7 @@ class MindReminderApp : Application() {
     lateinit var aiCoordinator: AiInferenceCoordinator
         private set
 
+    private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val prefs by lazy { getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE) }
 
     override fun onCreate() {
@@ -55,7 +61,26 @@ class MindReminderApp : Application() {
         aiCoordinator = AiInferenceCoordinator(localProvider, cloudProvider)
 
         NotificationHelper.createChannel(this)
-        DailyRevisionWorker.schedulePeriodic(this)
+        if (areRemindersEnabled()) {
+            DailyRevisionWorker.schedulePeriodic(this, getReminderHour())
+        }
+
+        appScope.launch {
+            imageStore.cleanupOrphanedTempFiles()
+            modelManager.cleanupOrphanedTempFiles()
+        }
+    }
+
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        if (level >= ComponentCallbacks2.TRIM_MEMORY_BACKGROUND ||
+            level == ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW ||
+            level == ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL
+        ) {
+            appScope.launch {
+                llamaBridge.releaseAllIfIdle()
+            }
+        }
     }
 
     fun getAiExecutionMode(): AiExecutionMode {
@@ -74,9 +99,29 @@ class MindReminderApp : Application() {
         prefs.edit().putString(KEY_CLOUD_ENDPOINT, endpoint.trim().ifEmpty { null }).apply()
     }
 
+    fun areRemindersEnabled(): Boolean = prefs.getBoolean(KEY_REMINDERS_ENABLED, true)
+
+    fun getReminderHour(): Int = prefs.getInt(KEY_REMINDER_HOUR, DailyRevisionWorker.DEFAULT_REMINDER_HOUR).coerceIn(0, 23)
+
+    fun setReminderSettings(enabled: Boolean, hour: Int) {
+        val safeHour = hour.coerceIn(0, 23)
+        prefs.edit()
+            .putBoolean(KEY_REMINDERS_ENABLED, enabled)
+            .putInt(KEY_REMINDER_HOUR, safeHour)
+            .apply()
+        if (enabled) {
+            DailyRevisionWorker.schedulePeriodic(this, safeHour, forceUpdate = true)
+        } else {
+            DailyRevisionWorker.cancelPeriodic(this)
+        }
+    }
+
     companion object {
         const val PREFS_NAME = "revise_enhanced_prefs"
         private const val KEY_AI_MODE = "ai_execution_mode"
         private const val KEY_CLOUD_ENDPOINT = "optional_cloud_endpoint"
+        const val KEY_REMINDERS_ENABLED = "reminders_enabled"
+        private const val KEY_REMINDER_HOUR = "reminder_hour"
+        const val KEY_ACTIVE_MODEL = "active_gguf_model"
     }
 }

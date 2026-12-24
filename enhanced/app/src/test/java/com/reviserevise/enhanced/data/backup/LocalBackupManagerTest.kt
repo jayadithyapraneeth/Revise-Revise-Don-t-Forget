@@ -76,4 +76,32 @@ class LocalBackupManagerTest {
         val result = LocalBackupManager.parseFromJson(missingNotes)
         assertTrue(result is ParseBackupResult.Error)
     }
+
+    @Test
+    fun parseFromJson_rejectsInvalidDateWithClearTopicMessage() {
+        val badDate = """
+            {
+              "formatVersion": 1,
+              "exportedAt": "2026-04-03",
+              "topics": [{
+                "id": "1",
+                "title": "Bad Date Topic",
+                "bulletPoints": "Some notes",
+                "createdDate": "not-a-date",
+                "schedule": {
+                  "dateAdded": "2026-04-01",
+                  "firstDate": "2026-04-03",
+                  "firstStatus": "SCHEDULED",
+                  "secondDate": "2026-04-07",
+                  "secondStatus": "SCHEDULED",
+                  "thirdDate": "2026-04-14",
+                  "thirdStatus": "SCHEDULED"
+                }
+              }]
+            }
+        """.trimIndent()
+        val result = LocalBackupManager.parseFromJson(badDate)
+        assertTrue(result is ParseBackupResult.Error)
+        assertTrue((result as ParseBackupResult.Error).message.contains("Bad Date Topic"))
+    }
 }

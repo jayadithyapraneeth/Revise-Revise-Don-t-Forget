@@ -41,6 +41,9 @@ interface TopicDao {
     @Update
     suspend fun update(topic: TopicEntity)
 
+    @Query("UPDATE topics SET summary_text = :summaryText, summary_status = :status, summary_updated_date = :updatedDate WHERE id = :topicId")
+    suspend fun updateSummary(topicId: String, summaryText: String?, status: String, updatedDate: String?)
+
     @Query("DELETE FROM topics WHERE id = :topicId")
     suspend fun deleteById(topicId: String)
 
@@ -79,6 +82,15 @@ interface ScheduleDao {
 
     @Query("SELECT * FROM revision_history WHERE topic_id = :topicId ORDER BY completed_at_ms DESC")
     fun observeHistoryForTopic(topicId: String): Flow<List<RevisionHistoryEntity>>
+
+    @Query("SELECT DISTINCT topic_id FROM revision_history WHERE completed_date = :date")
+    fun observeCompletedTopicIdsForDate(date: String): Flow<List<String>>
+
+    @Query("SELECT DISTINCT topic_id FROM revision_history WHERE completed_date = :date")
+    suspend fun getCompletedTopicIdsForDate(date: String): List<String>
+
+    @Query("DELETE FROM revision_history WHERE id = (SELECT id FROM revision_history WHERE topic_id = :topicId AND stage = :stage AND completed_date = :date ORDER BY completed_at_ms DESC LIMIT 1)")
+    suspend fun deleteLatestHistoryEntry(topicId: String, stage: String, date: String)
 }
 
 @Dao

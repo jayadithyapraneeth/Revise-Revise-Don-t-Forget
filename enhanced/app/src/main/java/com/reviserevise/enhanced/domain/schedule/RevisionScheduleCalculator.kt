@@ -108,7 +108,11 @@ object RevisionScheduleCalculator {
             (schedule.thirdDate == today && schedule.thirdStatus == RevisionStatus.COMPLETED)
     }
 
-    fun badgeFor(schedule: RevisionSchedule, today: LocalDate): TopicRevisionBadge {
+    fun badgeFor(
+        schedule: RevisionSchedule,
+        today: LocalDate,
+        completedTodayTopicIds: Set<String> = emptySet()
+    ): TopicRevisionBadge {
         val normalized = applyOverdueRollover(schedule, today)
         if (isOverdue(normalized, today)) return TopicRevisionBadge.OVERDUE
         if (isDueToday(normalized, today)) return TopicRevisionBadge.DUE_TODAY
@@ -116,7 +120,9 @@ object RevisionScheduleCalculator {
             normalized.secondStatus == RevisionStatus.COMPLETED &&
             normalized.thirdStatus == RevisionStatus.COMPLETED
         if (allCompleted) return TopicRevisionBadge.ALL_COMPLETED
-        if (isCompletedToday(normalized, today)) return TopicRevisionBadge.DONE_TODAY
+        if (isCompletedToday(normalized, today) || schedule.topicId in completedTodayTopicIds) {
+            return TopicRevisionBadge.DONE_TODAY
+        }
         return TopicRevisionBadge.UPCOMING
     }
 
@@ -128,7 +134,11 @@ object RevisionScheduleCalculator {
         TopicRevisionBadge.UPCOMING -> "Upcoming"
     }
 
-    fun computeDashboardStats(schedules: List<RevisionSchedule>, today: LocalDate): DashboardStats {
+    fun computeDashboardStats(
+        schedules: List<RevisionSchedule>,
+        today: LocalDate,
+        completedTodayTopicIds: Set<String> = emptySet()
+    ): DashboardStats {
         var dueToday = 0
         var overdue = 0
         var completedToday = 0
@@ -138,7 +148,7 @@ object RevisionScheduleCalculator {
             if (s.dateAdded == today) addedToday++
             if (isOverdue(s, today)) overdue++
             else if (isDueToday(s, today)) dueToday++
-            if (isCompletedToday(s, today)) completedToday++
+            if (isCompletedToday(s, today) || s.topicId in completedTodayTopicIds) completedToday++
         }
         return DashboardStats(
             dueTodayCount = dueToday,

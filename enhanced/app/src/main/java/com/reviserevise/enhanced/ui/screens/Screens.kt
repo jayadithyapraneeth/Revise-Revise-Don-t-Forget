@@ -1,5 +1,11 @@
 package com.reviserevise.enhanced.ui.screens
 
+import android.Manifest
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
+import android.provider.Settings
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -34,6 +40,7 @@ import androidx.compose.material.icons.filled.FolderOpen
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.List
 import androidx.compose.material.icons.filled.MenuBook
+import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.RestoreFromTrash
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.AlertDialog
@@ -55,10 +62,16 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -77,6 +90,10 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import com.reviserevise.enhanced.BuildConfig
@@ -89,6 +106,7 @@ import com.reviserevise.enhanced.data.local.DeletedTopicEntity
 import com.reviserevise.enhanced.data.local.RevisionHistoryEntity
 import com.reviserevise.enhanced.data.media.ImportImageResult
 import com.reviserevise.enhanced.data.media.TopicImageStore
+import com.reviserevise.enhanced.data.repository.CompletedRevisionToken
 import com.reviserevise.enhanced.data.repository.SaveTopicResult
 import com.reviserevise.enhanced.domain.ai.AiInferenceCoordinator
 import com.reviserevise.enhanced.domain.ai.AiInferenceOutcome
@@ -102,15 +120,19 @@ import com.reviserevise.enhanced.domain.model.TopicWithSchedule
 import com.reviserevise.enhanced.domain.schedule.RevisionScheduleCalculator
 import com.reviserevise.enhanced.ui.components.FullScreenImageViewerDialog
 import com.reviserevise.enhanced.ui.components.TopicImageStrip
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.time.Instant
 import java.time.LocalDate
+import java.time.LocalTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
 private val displayDateFmt = DateTimeFormatter.ofPattern("dd MMM yyyy")
+private val displayHourFmt = DateTimeFormatter.ofPattern("h:00 a")
 
 private val stringListSaver = listSaver<List<String>, String>(
     save = { it },
@@ -128,21 +150,29 @@ private enum class TopicSortOrder(val label: String) {
 @Composable
 fun DashboardScreen(
     topics: List<TopicWithSchedule>,
+    completedTodayIds: Set<String>,
     today: LocalDate,
     imageStore: TopicImageStore,
     onAddTopic: (String, String, List<String>, (SaveTopicResult) -> Unit) -> Unit,
-    onCompleteTopic: (String) -> Unit,
+    onCompleteTopic: (String, (CompletedRevisionToken) -> Unit) -> Unit,
+    onUndoCompletion: (CompletedRevisionToken) -> Unit,
     onOpenTopic: (String) -> Unit,
     onOpenManage: () -> Unit,
     onOpenSettings: () -> Unit
 ) {
-    val stats = remember(topics, today) {
-        RevisionScheduleCalculator.computeDashboardStats(topics.map { it.schedule }, today)
+    val scope = rememberCoroutineScope()
+    val snackbarHostState = remember { SnackbarHostState() }
+    val stats = remember(topics, today, completedTodayIds) {
+        RevisionScheduleCalculator.computeDashboardStats(
+            topics.map { it.schedule },
+            today,
+            completedTodayIds
+        )
     }
     val allDone = RevisionScheduleCalculator.isAllDoneForToday(stats)
-    val actionable = remember(topics, today) {
+    val actionable = remember(topics, today, completedTodayIds) {
         topics.filter {
-            val badge = RevisionScheduleCalculator.badgeFor(it.schedule, today)
+            val badge = RevisionScheduleCalculator.badgeFor(it.schedule, today, completedTodayIds)
             badge == TopicRevisionBadge.OVERDUE || badge == TopicRevisionBadge.DUE_TODAY
         }
     }
@@ -151,9 +181,10 @@ fun DashboardScreen(
             .sortedWith(compareByDescending<TopicWithSchedule> { it.topic.createdDate }.thenBy { it.topic.title.lowercase() })
             .take(5)
     }
-    var showAddDialog by remember { mutableStateOf(false) }
+    var showAddDialog by rememberSaveable { mutableStateOf(false) }
 
     Scaffold(
+        snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
             TopAppBar(
                 title = { Text("Revise & Revise") },
@@ -261,7 +292,7 @@ fun DashboardScreen(
                 }
             } else {
                 items(actionable, key = { "due_${it.topic.id}" }) { item ->
-                    val badge = RevisionScheduleCalculator.badgeFor(item.schedule, today)
+                    val badge = RevisionScheduleCalculator.badgeFor(item.schedule, today, completedTodayIds)
                     Card(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -281,7 +312,21 @@ fun DashboardScreen(
                                     color = if (badge == TopicRevisionBadge.OVERDUE) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
                                 )
                             }
-                            IconButton(onClick = { onCompleteTopic(item.topic.id) }) {
+                            IconButton(onClick = {
+                                onCompleteTopic(item.topic.id) { token ->
+                                    scope.launch {
+                                        snackbarHostState.currentSnackbarData?.dismiss()
+                                        val result = snackbarHostState.showSnackbar(
+                                            message = "Marked \"${item.topic.title}\" complete",
+                                            actionLabel = "Undo",
+                                            duration = SnackbarDuration.Short
+                                        )
+                                        if (result == SnackbarResult.ActionPerformed) {
+                                            onUndoCompletion(token)
+                                        }
+                                    }
+                                }
+                            }) {
                                 Icon(Icons.Default.CheckCircle, contentDescription = "Mark revision complete")
                             }
                         }
@@ -311,7 +356,7 @@ fun DashboardScreen(
                     }
                 }
                 items(recentTopics, key = { "recent_${it.topic.id}" }) { item ->
-                    val badge = RevisionScheduleCalculator.badgeFor(item.schedule, today)
+                    val badge = RevisionScheduleCalculator.badgeFor(item.schedule, today, completedTodayIds)
                     val nextDate = RevisionScheduleCalculator.nextPendingDate(item.schedule)
                     val subtitle = buildString {
                         append(RevisionScheduleCalculator.badgeLabel(badge))
@@ -513,6 +558,7 @@ private fun AddTopicDialog(
 @Composable
 fun ManageTopicsScreen(
     topics: List<TopicWithSchedule>,
+    completedTodayIds: Set<String>,
     deletedCount: Int,
     today: LocalDate,
     onBack: () -> Unit,
@@ -523,12 +569,12 @@ fun ManageTopicsScreen(
     var selectedFilter by remember { mutableStateOf<TopicRevisionBadge?>(null) }
     var sortOrder by remember { mutableStateOf(TopicSortOrder.NEWEST) }
 
-    val filteredAndSorted = remember(topics, query, selectedFilter, sortOrder, today) {
+    val filteredAndSorted = remember(topics, query, selectedFilter, sortOrder, today, completedTodayIds) {
         val filtered = topics.filter { item ->
             val matchesQuery = query.isBlank() ||
                 item.topic.title.contains(query, ignoreCase = true) ||
                 item.topic.bulletPoints.contains(query, ignoreCase = true)
-            val badge = RevisionScheduleCalculator.badgeFor(item.schedule, today)
+            val badge = RevisionScheduleCalculator.badgeFor(item.schedule, today, completedTodayIds)
             val matchesFilter = selectedFilter == null || badge == selectedFilter
             matchesQuery && matchesFilter
         }
@@ -629,7 +675,7 @@ fun ManageTopicsScreen(
                     contentPadding = PaddingValues(bottom = 16.dp)
                 ) {
                     items(filteredAndSorted, key = { it.topic.id }) { item ->
-                        val badge = RevisionScheduleCalculator.badgeFor(item.schedule, today)
+                        val badge = RevisionScheduleCalculator.badgeFor(item.schedule, today, completedTodayIds)
                         val nextDate = RevisionScheduleCalculator.nextPendingDate(item.schedule)
                         val imgSuffix = if (item.imagePaths.isNotEmpty()) " • ${item.imagePaths.size} image(s)" else ""
                         val nextSuffix = if (nextDate != null) " • Next ${nextDate.format(displayDateFmt)}" else ""
@@ -719,6 +765,10 @@ fun DeletedTopicsScreen(
                                 .toLocalDate()
                                 .format(displayDateFmt)
                         }
+                        val addedFormatted = remember(deleted.createdDate) {
+                            runCatching { LocalDate.parse(deleted.createdDate).format(displayDateFmt) }
+                                .getOrDefault(deleted.createdDate)
+                        }
                         Card(modifier = Modifier.fillMaxWidth()) {
                             Column(
                                 modifier = Modifier.padding(14.dp),
@@ -733,7 +783,7 @@ fun DeletedTopicsScreen(
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                                 Text(
-                                    text = "Added ${deleted.createdDate} • Deleted $deletedDate",
+                                    text = "Added $addedFormatted • Deleted $deletedDate",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -789,19 +839,41 @@ fun DeletedTopicsScreen(
 fun ReadTopicScreen(
     item: TopicWithSchedule?,
     history: List<RevisionHistoryEntity>,
+    completedTodayIds: Set<String>,
     today: LocalDate,
     imageStore: TopicImageStore,
     aiCoordinator: AiInferenceCoordinator,
     aiMode: AiExecutionMode,
     onBack: () -> Unit,
     onEdit: () -> Unit,
-    onComplete: () -> Unit
+    onComplete: () -> Unit,
+    onSaveSummary: (String) -> Unit,
+    onClearSummary: () -> Unit,
+    onCancelSummary: () -> Unit
 ) {
     val scope = rememberCoroutineScope()
-    var aiMessage by remember { mutableStateOf<String?>(null) }
-    var aiSource by remember { mutableStateOf<String?>(null) }
+    var aiMessage by remember(item?.topic?.id) { mutableStateOf(item?.topic?.summaryText) }
+    var aiSource by remember(item?.topic?.id) {
+        mutableStateOf(
+            if (!item?.topic?.summaryText.isNullOrBlank()) {
+                val updated = item?.topic?.summaryUpdatedDate?.format(displayDateFmt)
+                if (updated != null) "Saved $updated" else "Saved locally"
+            } else {
+                null
+            }
+        )
+    }
     var isSummarizing by remember { mutableStateOf(false) }
+    var summaryJob by remember { mutableStateOf<Job?>(null) }
     var viewerIndex by remember { mutableStateOf<Int?>(null) }
+
+    LaunchedEffect(item?.topic?.summaryText, item?.topic?.summaryUpdatedDate) {
+        if (!isSummarizing && aiMessage.isNullOrBlank() && !item?.topic?.summaryText.isNullOrBlank()) {
+            aiMessage = item?.topic?.summaryText
+            val updated = item?.topic?.summaryUpdatedDate?.format(displayDateFmt)
+            aiSource = if (updated != null) "Saved $updated" else "Saved locally"
+        }
+    }
 
     Scaffold(
         topBar = {
@@ -829,7 +901,7 @@ fun ReadTopicScreen(
             return@Scaffold
         }
 
-        val badge = RevisionScheduleCalculator.badgeFor(item.schedule, today)
+        val badge = RevisionScheduleCalculator.badgeFor(item.schedule, today, completedTodayIds)
         val canComplete = badge == TopicRevisionBadge.DUE_TODAY || badge == TopicRevisionBadge.OVERDUE
 
         LazyColumn(
@@ -906,34 +978,51 @@ fun ReadTopicScreen(
                     Button(onClick = onComplete, enabled = canComplete) {
                         Text(if (canComplete) "Mark Revision Complete" else "Not Due Today")
                     }
-                    OutlinedButton(
-                        enabled = !isSummarizing,
-                        onClick = {
-                            isSummarizing = true
-                            scope.launch {
-                                when (val outcome = aiCoordinator.summarize(item.topic.title, item.topic.bulletPoints, aiMode)) {
-                                    is AiInferenceOutcome.Success -> {
-                                        aiSource = outcome.result.source
-                                        aiMessage = outcome.result.summary
-                                    }
-                                    is AiInferenceOutcome.Unavailable -> {
-                                        aiSource = null
-                                        aiMessage = outcome.reason
-                                    }
-                                    is AiInferenceOutcome.Error -> {
-                                        aiSource = null
-                                        aiMessage = outcome.message
-                                    }
-                                }
+                    if (isSummarizing) {
+                        OutlinedButton(
+                            onClick = {
+                                onCancelSummary()
+                                summaryJob?.cancel()
+                                summaryJob = null
                                 isSummarizing = false
+                                aiSource = null
+                                aiMessage = "Summary generation cancelled."
                             }
-                        }
-                    ) {
-                        if (isSummarizing) {
+                        ) {
                             CircularProgressIndicator(strokeWidth = 2.dp, modifier = Modifier.size(16.dp))
                             Spacer(Modifier.width(6.dp))
-                            Text("Working...")
-                        } else {
+                            Text("Cancel")
+                        }
+                    } else {
+                        OutlinedButton(
+                            onClick = {
+                                isSummarizing = true
+                                summaryJob = scope.launch {
+                                    try {
+                                        when (val outcome = aiCoordinator.summarize(item.topic.title, item.topic.bulletPoints, aiMode)) {
+                                            is AiInferenceOutcome.Success -> {
+                                                aiSource = outcome.result.source
+                                                aiMessage = outcome.result.summary
+                                                onSaveSummary(outcome.result.summary)
+                                            }
+                                            is AiInferenceOutcome.Unavailable -> {
+                                                aiSource = null
+                                                aiMessage = outcome.reason
+                                            }
+                                            is AiInferenceOutcome.Error -> {
+                                                aiSource = null
+                                                aiMessage = outcome.message
+                                            }
+                                        }
+                                    } catch (e: CancellationException) {
+                                        throw e
+                                    } finally {
+                                        isSummarizing = false
+                                        summaryJob = null
+                                    }
+                                }
+                            }
+                        ) {
                             Text("AI Summary")
                         }
                     }
@@ -943,12 +1032,31 @@ fun ReadTopicScreen(
                 item {
                     Card(modifier = Modifier.fillMaxWidth()) {
                         Column(modifier = Modifier.padding(14.dp)) {
-                            val header = if (aiSource != null) {
-                                "Assistant Note — $aiSource (does not edit your saved notes)"
-                            } else {
-                                "Assistant Note (does not edit your saved notes)"
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                val header = if (aiSource != null) {
+                                    "Assistant Note — $aiSource"
+                                } else {
+                                    "Assistant Note"
+                                }
+                                Text(
+                                    text = "$header (does not edit your saved notes)",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                TextButton(
+                                    onClick = {
+                                        aiMessage = null
+                                        aiSource = null
+                                        onClearSummary()
+                                    }
+                                ) {
+                                    Text("Clear")
+                                }
                             }
-                            Text(header, style = MaterialTheme.typography.labelSmall)
                             Spacer(Modifier.height(4.dp))
                             Text(aiMessage.orEmpty(), style = MaterialTheme.typography.bodyMedium)
                         }
@@ -1044,7 +1152,7 @@ fun EditTopicScreen(
     onDelete: () -> Unit
 ) {
     if (item == null) {
-        onBack()
+        LaunchedEffect(Unit) { onBack() }
         return
     }
     val scope = rememberCoroutineScope()
@@ -1082,6 +1190,10 @@ fun EditTopicScreen(
             scope.launch { imageStore.deleteFiles(newlyAddedPaths) }
         }
         onBack()
+    }
+
+    BackHandler(enabled = !isImportingImage) {
+        cancelWithCleanup()
     }
 
     Scaffold(
@@ -1212,12 +1324,15 @@ fun EditTopicScreen(
 fun SettingsScreen(
     currentMode: AiExecutionMode,
     currentEndpoint: String,
+    currentRemindersEnabled: Boolean,
+    currentReminderHour: Int,
     deletedCount: Int,
     modelManager: LocalModelManager,
     cloudProvider: RemoteCloudAiProvider,
     onBack: () -> Unit,
     onOpenDeleted: () -> Unit,
     onSaveSettings: (AiExecutionMode, String) -> Unit,
+    onSaveReminderSettings: (Boolean, Int) -> Unit,
     onBuildBackupJson: suspend () -> Pair<String, Int>,
     onRestoreBackupJson: suspend (String) -> String,
     onSeedDebugTopics: suspend () -> Int,
@@ -1225,9 +1340,19 @@ fun SettingsScreen(
     onReleaseModel: suspend (String) -> Unit
 ) {
     val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
     val scope = rememberCoroutineScope()
     var mode by remember { mutableStateOf(currentMode) }
     var endpoint by remember { mutableStateOf(currentEndpoint) }
+    var remindersEnabled by remember { mutableStateOf(currentRemindersEnabled) }
+    var reminderHour by remember { mutableIntStateOf(currentReminderHour) }
+    var reminderSavedNotice by remember { mutableStateOf(false) }
+    var hasNotificationPermission by remember {
+        mutableStateOf(
+            Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
+                ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+        )
+    }
     var savedNotice by remember { mutableStateOf(false) }
     var serverTestStatus by remember { mutableStateOf<String?>(null) }
     var isTestingServer by remember { mutableStateOf(false) }
@@ -1236,12 +1361,25 @@ fun SettingsScreen(
     var debugStatus by remember { mutableStateOf<String?>(null) }
 
     var installedModels by remember { mutableStateOf(modelManager.getInstalledModels()) }
+    var activeModelName by remember { mutableStateOf(modelManager.getActiveModelFileName()) }
     var freeBytes by remember { mutableStateOf(modelManager.availableStorageBytes()) }
     val abiSupported = remember { modelManager.isAbiSupported() }
     var modelStatus by remember { mutableStateOf<String?>(null) }
     var isImportingModel by remember { mutableStateOf(false) }
     var importProgress by remember { mutableIntStateOf(0) }
     var pendingDeleteModel by remember { mutableStateOf<String?>(null) }
+    var sawActiveDownload by remember { mutableStateOf(false) }
+
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                hasNotificationPermission = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
+                    ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
 
     val workInfos by remember(context) {
         WorkManager.getInstance(context).getWorkInfosForUniqueWorkFlow(ModelDownloadWorker.UNIQUE_WORK_NAME)
@@ -1251,20 +1389,29 @@ fun SettingsScreen(
     }
     val latestDownload = workInfos.firstOrNull()
 
-    LaunchedEffect(latestDownload?.state) {
+    LaunchedEffect(activeDownload != null) {
+        if (activeDownload != null) sawActiveDownload = true
+    }
+
+    LaunchedEffect(latestDownload?.id, latestDownload?.state) {
+        if (!sawActiveDownload) return@LaunchedEffect
         when (latestDownload?.state) {
             WorkInfo.State.SUCCEEDED -> {
                 installedModels = modelManager.getInstalledModels()
+                activeModelName = modelManager.getActiveModelFileName()
                 freeBytes = modelManager.availableStorageBytes()
                 val name = latestDownload.outputData.getString(ModelDownloadWorker.KEY_FILE_NAME) ?: "model"
                 modelStatus = "Downloaded and verified \"$name\"."
+                sawActiveDownload = false
             }
             WorkInfo.State.FAILED -> {
                 modelStatus = latestDownload.outputData.getString(ModelDownloadWorker.KEY_ERROR)
                     ?: "Model download failed."
+                sawActiveDownload = false
             }
             WorkInfo.State.CANCELLED -> {
                 modelStatus = "Model download cancelled."
+                sawActiveDownload = false
             }
             else -> Unit
         }
@@ -1280,9 +1427,11 @@ fun SettingsScreen(
             scope.launch {
                 when (val res = modelManager.importFromUri(uri) { pct -> importProgress = pct }) {
                     is ImportModelResult.Success -> {
+                        modelManager.setActiveModelFileName(res.model.fileName)
                         installedModels = modelManager.getInstalledModels()
+                        activeModelName = modelManager.getActiveModelFileName()
                         freeBytes = modelManager.availableStorageBytes()
-                        modelStatus = "Imported \"${res.model.fileName}\" (${LocalModelCatalog.formatBytes(res.model.sizeBytes)}). GGUF header verified locally."
+                        modelStatus = "Imported \"${res.model.fileName}\" (${LocalModelCatalog.formatBytes(res.model.sizeBytes)}). Set as active model."
                     }
                     is ImportModelResult.Error -> modelStatus = res.reason
                 }
@@ -1359,7 +1508,7 @@ fun SettingsScreen(
                         color = if (abiSupported) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error
                     )
                     Text(
-                        text = "Free storage: ${LocalModelCatalog.formatBytes(freeBytes)} • Runtime target: ${LocalModelCatalog.CHOSEN_RUNTIME_COORDINATE}",
+                        text = "Free storage: ${LocalModelCatalog.formatBytes(freeBytes)}",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -1367,14 +1516,29 @@ fun SettingsScreen(
                         Text("No local GGUF model installed yet.", style = MaterialTheme.typography.bodySmall)
                     } else {
                         installedModels.forEach { model ->
+                            val isSelected = model.fileName == activeModelName
                             Row(
-                                modifier = Modifier.fillMaxWidth(),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable {
+                                        modelManager.setActiveModelFileName(model.fileName)
+                                        activeModelName = model.fileName
+                                        modelStatus = "Active model set to \"${model.fileName}\"."
+                                    },
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
+                                RadioButton(
+                                    selected = isSelected,
+                                    onClick = {
+                                        modelManager.setActiveModelFileName(model.fileName)
+                                        activeModelName = model.fileName
+                                        modelStatus = "Active model set to \"${model.fileName}\"."
+                                    }
+                                )
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(model.fileName, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
                                     Text(
-                                        "${LocalModelCatalog.formatBytes(model.sizeBytes)} • ${if (model.isValidGgufHeader) "Valid GGUF header" else "Invalid header"}",
+                                        "${LocalModelCatalog.formatBytes(model.sizeBytes)} • ${if (model.isValidGgufHeader) "Valid GGUF header" else "Invalid header"}${if (isSelected) " • Active" else ""}",
                                         style = MaterialTheme.typography.labelSmall,
                                         color = if (model.isValidGgufHeader) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error
                                     )
@@ -1538,6 +1702,82 @@ fun SettingsScreen(
 
             HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
 
+            Text("Daily Reminders", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+            Card(modifier = Modifier.fillMaxWidth()) {
+                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("Enable daily digest notification", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+                            Text("Reminds you once a day when topics are due or overdue.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                        Switch(
+                            checked = remindersEnabled,
+                            onCheckedChange = {
+                                remindersEnabled = it
+                                onSaveReminderSettings(it, reminderHour)
+                                reminderSavedNotice = true
+                            }
+                        )
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "Reminder time: ${LocalTime.of(reminderHour, 0).format(displayHourFmt)}",
+                            style = MaterialTheme.typography.bodyMedium
+                        )
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            IconButton(
+                                enabled = remindersEnabled,
+                                onClick = {
+                                    reminderHour = (reminderHour + 23) % 24
+                                    onSaveReminderSettings(remindersEnabled, reminderHour)
+                                    reminderSavedNotice = true
+                                }
+                            ) {
+                                Icon(Icons.Default.Remove, contentDescription = "Earlier hour")
+                            }
+                            IconButton(
+                                enabled = remindersEnabled,
+                                onClick = {
+                                    reminderHour = (reminderHour + 1) % 24
+                                    onSaveReminderSettings(remindersEnabled, reminderHour)
+                                    reminderSavedNotice = true
+                                }
+                            ) {
+                                Icon(Icons.Default.Add, contentDescription = "Later hour")
+                            }
+                        }
+                    }
+                    if (!hasNotificationPermission && remindersEnabled) {
+                        Text(
+                            "Notifications are currently blocked for this app. Enable them in Android settings to receive reminders.",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.error
+                        )
+                        OutlinedButton(onClick = {
+                            val intent = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
+                                putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+                            }
+                            runCatching { context.startActivity(intent) }
+                        }) {
+                            Text("Open Notification Settings")
+                        }
+                    }
+                    if (reminderSavedNotice) {
+                        Text("Reminder schedule updated.", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
+                    }
+                }
+            }
+
+            HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
+
             Text("Local Backup & Restore", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
             Text(
                 "Exports topics, notes, AI summaries, and exact Day 1 / 3 / 7 / 14 schedules as JSON using Android's file picker. Images stay stored safely on-device.",
@@ -1566,6 +1806,20 @@ fun SettingsScreen(
                 Icon(Icons.Default.DeleteOutline, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(6.dp))
                 Text(if (deletedCount > 0) "Deleted Topics ($deletedCount)" else "Deleted Topics")
+            }
+
+            HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
+
+            Text("About & Privacy", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+            Card(modifier = Modifier.fillMaxWidth()) {
+                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text("Revise & Revise • Version ${BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+                    Text(
+                        "Local-first & offline-ready: your topics, images, schedules, and optional GGUF models stay strictly on this device with no account or tracking.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
             }
 
             if (BuildConfig.DEBUG) {
@@ -1616,6 +1870,7 @@ fun SettingsScreen(
                         onReleaseModel(fileName)
                         modelManager.deleteModel(fileName)
                         installedModels = modelManager.getInstalledModels()
+                        activeModelName = modelManager.getActiveModelFileName()
                         freeBytes = modelManager.availableStorageBytes()
                         modelStatus = "Deleted \"$fileName\"."
                     }

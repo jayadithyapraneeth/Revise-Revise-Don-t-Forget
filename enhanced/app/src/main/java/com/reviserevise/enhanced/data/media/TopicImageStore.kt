@@ -139,14 +139,37 @@ class TopicImageStore(private val context: Context) {
     suspend fun decodeDownsampled(filePath: String, maxEdgePx: Int): Bitmap? = withContext(Dispatchers.IO) {
         val file = safeImageFile(filePath) ?: return@withContext null
         if (!file.exists() || !file.isFile) return@withContext null
-        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-        BitmapFactory.decodeFile(file.absolutePath, bounds)
-        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return@withContext null
+        return@withContext try {
+            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            BitmapFactory.decodeFile(file.absolutePath, bounds)
+            if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return@withContext null
 
-        val opts = BitmapFactory.Options().apply {
-            inSampleSize = calculateInSampleSize(bounds.outWidth, bounds.outHeight, maxEdgePx)
+            val opts = BitmapFactory.Options().apply {
+                inSampleSize = calculateInSampleSize(bounds.outWidth, bounds.outHeight, maxEdgePx)
+            }
+            BitmapFactory.decodeFile(file.absolutePath, opts)
+        } catch (e: OutOfMemoryError) {
+            Log.e(TAG, "OutOfMemoryError decoding image: ${file.name}", e)
+            null
+        } catch (e: Exception) {
+            Log.w(TAG, "Failed decoding image: ${file.name}", e)
+            null
         }
-        BitmapFactory.decodeFile(file.absolutePath, opts)
+    }
+
+    /**
+     * Sweeps leftover temporary import files if the app was killed mid-import.
+     */
+    fun cleanupOrphanedTempFiles() {
+        runCatching {
+            val cutoffMs = System.currentTimeMillis() - TEMP_STALE_MS
+            context.cacheDir.listFiles()
+                ?.filter { it.isFile && it.name.startsWith("import_") && it.name.endsWith(".src") && it.lastModified() < cutoffMs }
+                ?.forEach { it.delete() }
+            imagesDir.listFiles()
+                ?.filter { it.isFile && it.name.endsWith(".tmp") && it.lastModified() < cutoffMs }
+                ?.forEach { it.delete() }
+        }
     }
 
     suspend fun deleteFiles(paths: Collection<String>) = withContext(Dispatchers.IO) {
@@ -237,6 +260,7 @@ class TopicImageStore(private val context: Context) {
         const val IMAGES_DIR_NAME = "topic_images"
         private const val MAX_EDGE_PX = 1600
         private const val JPEG_QUALITY = 82
+        private const val TEMP_STALE_MS = 60L * 60L * 1000L // 1 hour
 
         internal fun calculateInSampleSize(width: Int, height: Int, maxEdgePx: Int): Int {
             var sampleSize = 1

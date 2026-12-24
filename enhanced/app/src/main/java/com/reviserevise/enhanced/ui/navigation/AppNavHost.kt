@@ -1,10 +1,17 @@
 package com.reviserevise.enhanced.ui.navigation
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -41,11 +48,30 @@ private object Routes {
 fun AppNavHost(app: MindReminderApp) {
     val navController = rememberNavController()
     val scope = rememberCoroutineScope()
+    val lifecycleOwner = LocalLifecycleOwner.current
     val allTopics by app.repository.observeAllTopics().collectAsState(initial = emptyList())
     val deletedTopics by app.repository.observeDeletedTopics().collectAsState(initial = emptyList())
-    val today = LocalDate.now()
+    var today by remember { mutableStateOf(LocalDate.now()) }
+    val completedTodayIds by app.repository.observeCompletedTodayTopicIds(today).collectAsState(initial = emptySet())
 
-    LaunchedEffect(Unit) {
+    // Refresh current calendar day and overdue rollovers whenever the app returns to foreground
+    // (fixes stale "today" if the process stayed alive past midnight).
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                val now = LocalDate.now()
+                today = now
+                scope.launch {
+                    app.repository.refreshOverdueStatuses(now)
+                    RevisionWidgetProvider.refreshAll(app)
+                }
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
+    LaunchedEffect(today) {
         app.repository.refreshOverdueStatuses(today)
     }
 
@@ -53,6 +79,7 @@ fun AppNavHost(app: MindReminderApp) {
         composable(Routes.DASHBOARD) {
             DashboardScreen(
                 topics = allTopics,
+                completedTodayIds = completedTodayIds,
                 today = today,
                 imageStore = app.imageStore,
                 onAddTopic = { title, bullets, imagePaths, onResult ->
@@ -64,9 +91,18 @@ fun AppNavHost(app: MindReminderApp) {
                         onResult(res)
                     }
                 },
-                onCompleteTopic = { topicId ->
+                onCompleteTopic = { topicId, onCompleted ->
                     scope.launch {
-                        app.repository.completeNextRevision(topicId, today)
+                        val token = app.repository.completeNextRevisionWithUndo(topicId, today)
+                        if (token != null) {
+                            RevisionWidgetProvider.refreshAll(app)
+                            onCompleted(token)
+                        }
+                    }
+                },
+                onUndoCompletion = { token ->
+                    scope.launch {
+                        app.repository.undoCompletedRevision(token, today)
                         RevisionWidgetProvider.refreshAll(app)
                     }
                 },
@@ -79,6 +115,7 @@ fun AppNavHost(app: MindReminderApp) {
         composable(Routes.MANAGE) {
             ManageTopicsScreen(
                 topics = allTopics,
+                completedTodayIds = completedTodayIds,
                 deletedCount = deletedTopics.size,
                 today = today,
                 onBack = { navController.popBackStack() },
@@ -118,6 +155,7 @@ fun AppNavHost(app: MindReminderApp) {
             ReadTopicScreen(
                 item = item,
                 history = history,
+                completedTodayIds = completedTodayIds,
                 today = today,
                 imageStore = app.imageStore,
                 aiCoordinator = app.aiCoordinator,
@@ -129,6 +167,19 @@ fun AppNavHost(app: MindReminderApp) {
                         app.repository.completeNextRevision(topicId, today)
                         RevisionWidgetProvider.refreshAll(app)
                     }
+                },
+                onSaveSummary = { summaryText ->
+                    scope.launch {
+                        app.repository.saveTopicSummary(topicId, summaryText, today)
+                    }
+                },
+                onClearSummary = {
+                    scope.launch {
+                        app.repository.clearTopicSummary(topicId)
+                    }
+                },
+                onCancelSummary = {
+                    app.llamaBridge.requestCancel()
                 }
             )
         }
@@ -168,6 +219,8 @@ fun AppNavHost(app: MindReminderApp) {
             SettingsScreen(
                 currentMode = app.getAiExecutionMode(),
                 currentEndpoint = app.getOptionalCloudEndpoint().orEmpty(),
+                currentRemindersEnabled = app.areRemindersEnabled(),
+                currentReminderHour = app.getReminderHour(),
                 deletedCount = deletedTopics.size,
                 modelManager = app.modelManager,
                 cloudProvider = app.cloudProvider,
@@ -176,6 +229,9 @@ fun AppNavHost(app: MindReminderApp) {
                 onSaveSettings = { mode, endpoint ->
                     app.setAiExecutionMode(mode)
                     app.setOptionalCloudEndpoint(endpoint)
+                },
+                onSaveReminderSettings = { enabled, hour ->
+                    app.setReminderSettings(enabled, hour)
                 },
                 onBuildBackupJson = {
                     withContext(Dispatchers.IO) {

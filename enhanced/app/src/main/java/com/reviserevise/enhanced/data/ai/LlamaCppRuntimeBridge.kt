@@ -8,6 +8,7 @@ import com.reviserevise.enhanced.domain.ai.AiInferenceOutcome
 import com.reviserevise.enhanced.domain.ai.GgufRuntimeBridge
 import com.reviserevise.enhanced.domain.ai.LocalModelCatalog
 import com.reviserevise.enhanced.domain.ai.StructuredSummaryResult
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -15,6 +16,7 @@ import kotlinx.coroutines.withContext
 import org.nehuatl.llamacpp.LlamaAndroid
 import java.io.File
 import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * Live on-device GGUF runtime adapter backed by `io.github.ljcamargo:llamacpp-kotlin:0.4.0`
@@ -40,6 +42,7 @@ class LlamaCppRuntimeBridge(
 
     private val engineMutex = Mutex()
     private val generatedBuffer = StringBuilder()
+    private val cancelRequested = AtomicBoolean(false)
 
     @Volatile
     private var lastTokenTimeMs: Long = 0L
@@ -81,6 +84,7 @@ class LlamaCppRuntimeBridge(
             synchronized(generatedBuffer) {
                 generatedBuffer.setLength(0)
             }
+            cancelRequested.set(false)
             lastTokenTimeMs = System.currentTimeMillis()
 
             val completionParams = hashMapOf<String, Any>(
@@ -95,6 +99,9 @@ class LlamaCppRuntimeBridge(
 
             return@withContext try {
                 val result = engine.launchCompletion(ctxId, completionParams)
+                if (cancelRequested.getAndSet(false)) {
+                    return@withContext AiInferenceOutcome.Unavailable("Summary generation cancelled.")
+                }
                 val streamed = synchronized(generatedBuffer) { generatedBuffer.toString() }
                 val fallbackText = (result?.get("text") as? String).orEmpty()
                 val rawText = streamed.ifBlank { fallbackText }
@@ -113,6 +120,8 @@ class LlamaCppRuntimeBridge(
                         )
                     )
                 }
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: OutOfMemoryError) {
                 Log.e(TAG, "OutOfMemoryError during GGUF inference", e)
                 releaseLoadedLocked()
@@ -125,6 +134,14 @@ class LlamaCppRuntimeBridge(
     }
 
     /**
+     * Signals the active inference run to stop and discard its result safely.
+     * Note: `llamacpp-kotlin:0.4.0` completes the current native call before releasing the mutex.
+     */
+    fun requestCancel() {
+        cancelRequested.set(true)
+    }
+
+    /**
      * Safely releases the loaded native context when the user deletes that model in Settings.
      * Waits for any active inference behind [engineMutex] so native memory is never freed mid-run.
      */
@@ -133,6 +150,24 @@ class LlamaCppRuntimeBridge(
             if (loadedModelName == fileName) {
                 releaseLoadedLocked()
             }
+        }
+    }
+
+    /**
+     * Unloads any resident GGUF model from RAM (called on system low-memory warnings).
+     * Non-blocking if inference is already running under [engineMutex].
+     */
+    suspend fun releaseAllIfIdle() {
+        if (!engineMutex.tryLock()) return
+        try {
+            withContext(engineDispatcher) {
+                if (loadedContextId != null) {
+                    Log.i(TAG, "Releasing GGUF model \"$loadedModelName\" under memory pressure.")
+                    releaseLoadedLocked()
+                }
+            }
+        } finally {
+            engineMutex.unlock()
         }
     }
 

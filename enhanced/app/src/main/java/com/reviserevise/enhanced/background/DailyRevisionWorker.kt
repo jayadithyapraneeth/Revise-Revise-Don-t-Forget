@@ -39,7 +39,9 @@ class DailyRevisionWorker(
             }
             .map { it.topic.title }
 
-        if (stats.dueTodayCount > 0 || stats.overdueCount > 0) {
+        val prefs = applicationContext.getSharedPreferences("revise_enhanced_prefs", Context.MODE_PRIVATE)
+        val remindersEnabled = prefs.getBoolean("reminders_enabled", true)
+        if (remindersEnabled && (stats.dueTodayCount > 0 || stats.overdueCount > 0)) {
             NotificationHelper.showDailyDigest(
                 applicationContext,
                 dueCount = stats.dueTodayCount,
@@ -69,17 +71,26 @@ class DailyRevisionWorker(
             return Duration.between(now, nextRun).toMinutes().coerceAtLeast(1L)
         }
 
-        fun schedulePeriodic(context: Context, reminderHour: Int = DEFAULT_REMINDER_HOUR) {
+        fun schedulePeriodic(
+            context: Context,
+            reminderHour: Int = DEFAULT_REMINDER_HOUR,
+            forceUpdate: Boolean = false
+        ) {
             val initialDelayMinutes = computeInitialDelayMinutes(LocalDateTime.now(), reminderHour)
             val request = PeriodicWorkRequestBuilder<DailyRevisionWorker>(24, TimeUnit.HOURS)
                 .setInitialDelay(initialDelayMinutes, TimeUnit.MINUTES)
                 .build()
 
+            val policy = if (forceUpdate) ExistingPeriodicWorkPolicy.UPDATE else ExistingPeriodicWorkPolicy.KEEP
             WorkManager.getInstance(context).enqueueUniquePeriodicWork(
                 UNIQUE_WORK_NAME,
-                ExistingPeriodicWorkPolicy.KEEP,
+                policy,
                 request
             )
+        }
+
+        fun cancelPeriodic(context: Context) {
+            WorkManager.getInstance(context).cancelUniqueWork(UNIQUE_WORK_NAME)
         }
     }
 }

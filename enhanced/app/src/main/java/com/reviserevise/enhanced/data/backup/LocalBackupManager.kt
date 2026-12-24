@@ -94,20 +94,28 @@ object LocalBackupManager {
                 }
 
                 val id = obj.optString("id", "").trim().ifEmpty { UUID.randomUUID().toString() }
-                val createdDate = LocalDate.parse(obj.getString("createdDate"))
+                val createdDate = try {
+                    LocalDate.parse(obj.getString("createdDate"))
+                } catch (_: Exception) {
+                    return ParseBackupResult.Error("Topic '$title' has an invalid createdDate.")
+                }
                 val schedObj = obj.optJSONObject("schedule")
                     ?: return ParseBackupResult.Error("Topic '$title' is missing its schedule object.")
 
-                val schedule = RevisionSchedule(
-                    topicId = id,
-                    dateAdded = LocalDate.parse(schedObj.getString("dateAdded")),
-                    firstDate = LocalDate.parse(schedObj.getString("firstDate")),
-                    firstStatus = parseStatus(schedObj.optString("firstStatus", "SCHEDULED")),
-                    secondDate = LocalDate.parse(schedObj.getString("secondDate")),
-                    secondStatus = parseStatus(schedObj.optString("secondStatus", "SCHEDULED")),
-                    thirdDate = LocalDate.parse(schedObj.getString("thirdDate")),
-                    thirdStatus = parseStatus(schedObj.optString("thirdStatus", "SCHEDULED"))
-                )
+                val schedule = try {
+                    RevisionSchedule(
+                        topicId = id,
+                        dateAdded = LocalDate.parse(schedObj.getString("dateAdded")),
+                        firstDate = LocalDate.parse(schedObj.getString("firstDate")),
+                        firstStatus = parseStatus(schedObj.optString("firstStatus", "SCHEDULED")),
+                        secondDate = LocalDate.parse(schedObj.getString("secondDate")),
+                        secondStatus = parseStatus(schedObj.optString("secondStatus", "SCHEDULED")),
+                        thirdDate = LocalDate.parse(schedObj.getString("thirdDate")),
+                        thirdStatus = parseStatus(schedObj.optString("thirdStatus", "SCHEDULED"))
+                    )
+                } catch (_: Exception) {
+                    return ParseBackupResult.Error("Topic '$title' has an invalid schedule date.")
+                }
 
                 records.add(
                     BackupTopicRecord(
