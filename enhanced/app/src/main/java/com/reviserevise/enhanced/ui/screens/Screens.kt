@@ -315,19 +315,11 @@ fun DashboardScreen(
         ) {
             item {
                 Surface(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .shadow(
-                            elevation = 14.dp,
-                            shape = RoundedCornerShape(16.dp),
-                            clip = false,
-                            ambientColor = Color.Black.copy(alpha = 0.45f),
-                            spotColor = Color.Black.copy(alpha = 0.6f)
-                        ),
+                    modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(16.dp),
                     color = MaterialTheme.colorScheme.surface,
-                    tonalElevation = 4.dp,
-                    shadowElevation = 0.dp,
+                    tonalElevation = 2.dp,
+                    shadowElevation = 4.dp,
                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f))
                 ) {
                     Column(
@@ -544,19 +536,11 @@ private fun HomeBottomDock(
             .padding(horizontal = 12.dp, vertical = 8.dp)
     ) {
         Surface(
-            modifier = Modifier
-                .fillMaxWidth()
-                .shadow(
-                    elevation = 18.dp,
-                    shape = RoundedCornerShape(16.dp),
-                    clip = false,
-                    ambientColor = Color.Black.copy(alpha = 0.5f),
-                    spotColor = Color.Black.copy(alpha = 0.65f)
-                ),
+            modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(16.dp),
             color = MaterialTheme.colorScheme.surface,
-            tonalElevation = 6.dp,
-            shadowElevation = 0.dp,
+            tonalElevation = 4.dp,
+            shadowElevation = 8.dp,
             border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.55f))
         ) {
             Row(
@@ -573,19 +557,12 @@ private fun HomeBottomDock(
                         .weight(1f)
                         .fillMaxHeight()
                         .heightIn(min = 80.dp)
-                        .shadow(
-                            elevation = 6.dp,
-                            shape = RoundedCornerShape(12.dp),
-                            clip = false,
-                            ambientColor = Color.Black.copy(alpha = 0.35f),
-                            spotColor = Color.Black.copy(alpha = 0.5f)
-                        )
                         .semantics { contentDescription = "Browse and manage all $totalTopicsCount saved topics" },
                     shape = RoundedCornerShape(12.dp),
                     color = MaterialTheme.colorScheme.primaryContainer,
                     contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
                     tonalElevation = 2.dp,
-                    shadowElevation = 0.dp,
+                    shadowElevation = 3.dp,
                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.25f))
                 ) {
                     Row(
@@ -665,19 +642,12 @@ private fun CompactDigestDockButton(
         modifier = Modifier
             .fillMaxWidth()
             .height(36.dp)
-            .shadow(
-                elevation = 6.dp,
-                shape = RoundedCornerShape(10.dp),
-                clip = false,
-                ambientColor = Color.Black.copy(alpha = 0.35f),
-                spotColor = Color.Black.copy(alpha = 0.5f)
-            )
             .semantics { contentDescription = "$accessibilityLabel ($countText)" },
         shape = RoundedCornerShape(10.dp),
         color = MaterialTheme.colorScheme.secondaryContainer,
         contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
         tonalElevation = 2.dp,
-        shadowElevation = 0.dp,
+        shadowElevation = 3.dp,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.28f))
     ) {
         Row(
