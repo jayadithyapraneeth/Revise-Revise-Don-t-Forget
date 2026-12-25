@@ -15,16 +15,24 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -32,10 +40,13 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.AddPhotoAlternate
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.CheckCircle
@@ -77,6 +88,7 @@ import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -97,6 +109,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -261,13 +274,39 @@ fun DashboardScreen(
                     }
                 }
             )
+        },
+        bottomBar = {
+            HomeBottomDock(
+                totalTopicsCount = topics.size,
+                addedDigest = addedTodayDigest,
+                revisionDigest = revisionTodayDigest,
+                onOpenManage = onOpenManage,
+                onOpenAddedDigest = {
+                    val key = SummaryDigestEngine.buildScopedStateKey(
+                        SummaryDigestEngine.TYPE_ADDED_TODAY,
+                        addedTodayTopics
+                    )
+                    onPersistDigestCache(SummaryDigestEngine.TYPE_ADDED_TODAY, addedTodayDigest.body, key)
+                    openDigestType = SummaryDigestEngine.TYPE_ADDED_TODAY
+                },
+                onOpenRevisionDigest = {
+                    val key = SummaryDigestEngine.buildScopedStateKey(
+                        SummaryDigestEngine.TYPE_REVISION_TODAY,
+                        actionable
+                    )
+                    onPersistDigestCache(SummaryDigestEngine.TYPE_REVISION_TODAY, revisionTodayDigest.body, key)
+                    openDigestType = SummaryDigestEngine.TYPE_REVISION_TODAY
+                }
+            )
         }
     ) { padding ->
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(padding),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 28.dp),
+                .padding(padding)
+                .consumeWindowInsets(padding)
+                .imePadding(),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 20.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             item {
@@ -285,52 +324,7 @@ fun DashboardScreen(
                 }
             }
 
-            // Two home-screen AI Summary digest cards (added today / due + overdue today)
-            item {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    DigestTriggerCard(
-                        modifier = Modifier.weight(1f),
-                        title = "New Topics AI",
-                        subtitle = if (addedTodayDigest.totalCount == 0) {
-                            "0 added today"
-                        } else {
-                            "${addedTodayDigest.readyCount}/${addedTodayDigest.totalCount} summarized"
-                        },
-                        isGenerating = addedTodayDigest.generatingCount > 0,
-                        onClick = {
-                            val key = SummaryDigestEngine.buildScopedStateKey(
-                                SummaryDigestEngine.TYPE_ADDED_TODAY,
-                                addedTodayTopics
-                            )
-                            onPersistDigestCache(SummaryDigestEngine.TYPE_ADDED_TODAY, addedTodayDigest.body, key)
-                            openDigestType = SummaryDigestEngine.TYPE_ADDED_TODAY
-                        }
-                    )
-                    DigestTriggerCard(
-                        modifier = Modifier.weight(1f),
-                        title = "Revisions AI",
-                        subtitle = if (revisionTodayDigest.totalCount == 0) {
-                            "0 due/overdue"
-                        } else {
-                            "${revisionTodayDigest.readyCount}/${revisionTodayDigest.totalCount} summarized"
-                        },
-                        isGenerating = revisionTodayDigest.generatingCount > 0,
-                        onClick = {
-                            val key = SummaryDigestEngine.buildScopedStateKey(
-                                SummaryDigestEngine.TYPE_REVISION_TODAY,
-                                actionable
-                            )
-                            onPersistDigestCache(SummaryDigestEngine.TYPE_REVISION_TODAY, revisionTodayDigest.body, key)
-                            openDigestType = SummaryDigestEngine.TYPE_REVISION_TODAY
-                        }
-                    )
-                }
-            }
-
-            // Thumb-friendly compact inline topic insertion composer on the Home screen
+            // High-contrast, taller inline topic insertion toggle on the Home screen
             item {
                 InlineAddTopicCard(
                     imageStore = imageStore,
@@ -348,50 +342,6 @@ fun DashboardScreen(
                         }
                     }
                 )
-            }
-
-            item {
-                Card(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable { onOpenManage() }
-                        .semantics { contentDescription = "Browse and manage all ${topics.size} saved topics" },
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 14.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.MenuBook,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                            modifier = Modifier.size(28.dp)
-                        )
-                        Spacer(Modifier.width(12.dp))
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = "Browse All Topics",
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.SemiBold,
-                                color = MaterialTheme.colorScheme.onPrimaryContainer
-                            )
-                            Text(
-                                text = if (topics.isEmpty()) "No topics saved yet — use Add Topic above"
-                                else "${topics.size} topic(s) • Read, search, sort, pin & edit",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.85f)
-                            )
-                        }
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onPrimaryContainer
-                        )
-                    }
-                }
             }
 
             item {
@@ -553,51 +503,167 @@ fun DashboardScreen(
 }
 
 @Composable
-private fun DigestTriggerCard(
-    modifier: Modifier = Modifier,
-    title: String,
-    subtitle: String,
+private fun HomeBottomDock(
+    totalTopicsCount: Int,
+    addedDigest: AggregatedDigest,
+    revisionDigest: AggregatedDigest,
+    onOpenManage: () -> Unit,
+    onOpenAddedDigest: () -> Unit,
+    onOpenRevisionDigest: () -> Unit
+) {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .navigationBarsPadding()
+            .padding(horizontal = 12.dp, vertical = 8.dp)
+    ) {
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(16.dp),
+            color = MaterialTheme.colorScheme.surface,
+            tonalElevation = 6.dp,
+            shadowElevation = 10.dp,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f))
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(IntrinsicSize.Min)
+                    .padding(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Surface(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                        .heightIn(min = 78.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .clickable(onClick = onOpenManage)
+                        .semantics { contentDescription = "Browse and manage all $totalTopicsCount saved topics" },
+                    shape = RoundedCornerShape(12.dp),
+                    color = MaterialTheme.colorScheme.primaryContainer,
+                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(start = 10.dp, end = 8.dp, top = 10.dp, bottom = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.MenuBook,
+                            contentDescription = null,
+                            modifier = Modifier.size(22.dp)
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Browse All Topics",
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Text(
+                                text = if (totalTopicsCount == 0) "No topics yet"
+                                else "$totalTopicsCount topic(s) • Read & edit",
+                                style = MaterialTheme.typography.labelSmall,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.85f)
+                            )
+                        }
+                        Spacer(Modifier.width(2.dp))
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                }
+
+                Column(
+                    modifier = Modifier.width(108.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    CompactDigestDockButton(
+                        label = "Added",
+                        countText = if (addedDigest.totalCount == 0) "0"
+                        else "${addedDigest.readyCount}/${addedDigest.totalCount}",
+                        isGenerating = addedDigest.generatingCount > 0,
+                        accessibilityLabel = "AI summary for topics added today",
+                        onClick = onOpenAddedDigest
+                    )
+                    CompactDigestDockButton(
+                        label = "Revisions",
+                        countText = if (revisionDigest.totalCount == 0) "0"
+                        else "${revisionDigest.readyCount}/${revisionDigest.totalCount}",
+                        isGenerating = revisionDigest.generatingCount > 0,
+                        accessibilityLabel = "AI summary for today's revisions",
+                        onClick = onOpenRevisionDigest
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CompactDigestDockButton(
+    label: String,
+    countText: String,
     isGenerating: Boolean,
+    accessibilityLabel: String,
     onClick: () -> Unit
 ) {
-    Card(
-        modifier = modifier.clickable(onClick = onClick),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(36.dp)
+            .clip(RoundedCornerShape(10.dp))
+            .clickable(onClick = onClick)
+            .semantics { contentDescription = "$accessibilityLabel ($countText)" },
+        shape = RoundedCornerShape(10.dp),
+        color = MaterialTheme.colorScheme.secondaryContainer,
+        contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
     ) {
         Row(
             modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 12.dp),
+                .fillMaxSize()
+                .padding(horizontal = 7.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             if (isGenerating) {
-                CircularProgressIndicator(strokeWidth = 2.dp, modifier = Modifier.size(18.dp))
+                CircularProgressIndicator(
+                    strokeWidth = 1.5.dp,
+                    modifier = Modifier.size(12.dp),
+                    color = MaterialTheme.colorScheme.onSecondaryContainer
+                )
             } else {
                 Icon(
                     imageVector = Icons.Default.AutoAwesome,
                     contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSecondaryContainer,
-                    modifier = Modifier.size(20.dp)
+                    modifier = Modifier.size(13.dp)
                 )
             }
-            Spacer(Modifier.width(8.dp))
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.labelLarge,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    color = MaterialTheme.colorScheme.onSecondaryContainer
-                )
-                Text(
-                    text = if (isGenerating) "Generating..." else subtitle,
-                    style = MaterialTheme.typography.labelSmall,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.8f)
-                )
-            }
+            Spacer(Modifier.width(4.dp))
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f)
+            )
+            Spacer(Modifier.width(2.dp))
+            Text(
+                text = if (isGenerating) "..." else countText,
+                style = MaterialTheme.typography.labelSmall,
+                maxLines = 1,
+                color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.78f)
+            )
         }
     }
 }
@@ -735,27 +801,59 @@ private fun InlineAddTopicCard(
         isExpanded = false
     }
 
-    Card(modifier = Modifier.fillMaxWidth()) {
-        Column(modifier = Modifier.padding(14.dp)) {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(16.dp),
+        color = MaterialTheme.colorScheme.surface,
+        tonalElevation = if (isExpanded) 3.dp else 1.dp,
+        shadowElevation = if (isExpanded) 4.dp else 2.dp,
+        border = BorderStroke(
+            width = 1.5.dp,
+            color = if (isExpanded) {
+                MaterialTheme.colorScheme.primary
+            } else {
+                MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)
+            }
+        )
+    ) {
+        Column(modifier = Modifier.fillMaxWidth()) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .background(MaterialTheme.colorScheme.secondaryContainer)
                     .clickable {
                         if (!isImportingImage) isExpanded = !isExpanded
-                    },
-                horizontalArrangement = Arrangement.SpaceBetween,
+                    }
+                    .heightIn(min = 68.dp)
+                    .padding(horizontal = 16.dp, vertical = 14.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
+                Box(
+                    modifier = Modifier
+                        .size(38.dp)
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.primary),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Add,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onPrimary,
+                        modifier = Modifier.size(22.dp)
+                    )
+                }
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = "Add New Topic",
                         style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSecondaryContainer
                     )
                     Text(
-                        text = if (isExpanded) "Capture points and images directly here" else "Toggle to insert a topic with one hand",
+                        text = if (isExpanded) "Fill in details below and tap Save" else "Toggle to add a topic & images",
                         style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.85f)
                     )
                 }
                 Switch(
@@ -767,7 +865,7 @@ private fun InlineAddTopicCard(
 
             AnimatedVisibility(visible = isExpanded) {
                 Column(
-                    modifier = Modifier.padding(top = 10.dp),
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     OutlinedTextField(
