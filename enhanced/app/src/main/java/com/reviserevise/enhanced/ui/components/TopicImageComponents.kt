@@ -11,20 +11,27 @@ import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.BrokenImage
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -41,14 +48,23 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChanged
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
@@ -256,28 +272,156 @@ fun FullScreenImageViewerDialog(
                 }
             }
 
-            Row(
+            val currentPath = imagePaths[pagerState.currentPage.coerceIn(0, imagePaths.lastIndex)]
+            var captionText by remember(currentPath) { mutableStateOf(imageStore.getCaption(currentPath)) }
+            var isEditingCaption by remember(currentPath) { mutableStateOf(false) }
+            var draftCaption by remember(currentPath) { mutableStateOf(captionText) }
+            val captionFocusRequester = remember { FocusRequester() }
+            val keyboardController = LocalSoftwareKeyboardController.current
+            val overlayTextShadow = remember {
+                Shadow(
+                    color = Color.Black.copy(alpha = 0.92f),
+                    offset = Offset(0f, 1.5f),
+                    blurRadius = 6f
+                )
+            }
+
+            LaunchedEffect(isEditingCaption, currentPath) {
+                if (isEditingCaption) {
+                    captionFocusRequester.requestFocus()
+                    keyboardController?.show()
+                }
+            }
+
+            val commitCaption: () -> Unit = {
+                val saved = imageStore.saveCaption(currentPath, draftCaption)
+                captionText = saved
+                draftCaption = saved
+                isEditingCaption = false
+                keyboardController?.hide()
+            }
+
+            Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(Color.Black.copy(alpha = 0.45f))
-                    .padding(horizontal = 12.dp, vertical = 10.dp)
-                    .align(Alignment.TopCenter),
-                verticalAlignment = Alignment.CenterVertically
+                    .align(Alignment.TopCenter)
+                    .statusBarsPadding()
             ) {
-                Text(
-                    text = title.ifBlank { "Image Viewer" },
-                    color = Color.White,
-                    style = MaterialTheme.typography.titleSmall,
-                    modifier = Modifier.weight(1f)
-                )
-                Text(
-                    text = "${pagerState.currentPage + 1} / ${imagePaths.size}",
-                    color = Color.White.copy(alpha = 0.85f),
-                    style = MaterialTheme.typography.labelMedium,
-                    modifier = Modifier.padding(end = 8.dp)
-                )
-                IconButton(onClick = onDismiss) {
-                    Icon(Icons.Default.Close, contentDescription = "Close viewer", tint = Color.White)
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(Color.Black.copy(alpha = 0.45f))
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = title.ifBlank { "Image Viewer" },
+                        color = Color.White,
+                        style = MaterialTheme.typography.titleSmall,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Text(
+                        text = "${pagerState.currentPage + 1} / ${imagePaths.size}",
+                        color = Color.White.copy(alpha = 0.85f),
+                        style = MaterialTheme.typography.labelMedium,
+                        modifier = Modifier.padding(end = 4.dp)
+                    )
+                    // Transparent pencil button: always available to add/edit this image's caption
+                    IconButton(onClick = {
+                        draftCaption = captionText
+                        isEditingCaption = true
+                    }) {
+                        Icon(
+                            imageVector = Icons.Default.Edit,
+                            contentDescription = if (captionText.isBlank()) "Add image caption" else "Edit image caption",
+                            tint = Color.White
+                        )
+                    }
+                    IconButton(onClick = onDismiss) {
+                        Icon(Icons.Default.Close, contentDescription = "Close viewer", tint = Color.White)
+                    }
+                }
+
+                // Transparent caption overlay so vertically extending images remain readable behind it
+                if (isEditingCaption) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 8.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Box(modifier = Modifier.weight(1f)) {
+                                if (draftCaption.isEmpty()) {
+                                    Text(
+                                        text = "Add image caption (press tick to save)...",
+                                        style = MaterialTheme.typography.bodyMedium.copy(
+                                            color = Color.White.copy(alpha = 0.72f),
+                                            shadow = overlayTextShadow
+                                        ),
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                                BasicTextField(
+                                    value = draftCaption,
+                                    onValueChange = { updated ->
+                                        draftCaption = updated.take(TopicImageStore.MAX_CAPTION_LENGTH)
+                                    },
+                                    singleLine = true,
+                                    cursorBrush = SolidColor(Color.White),
+                                    textStyle = TextStyle(
+                                        color = Color.White,
+                                        fontSize = MaterialTheme.typography.bodyMedium.fontSize,
+                                        shadow = overlayTextShadow
+                                    ),
+                                    keyboardOptions = KeyboardOptions(
+                                        capitalization = KeyboardCapitalization.Sentences,
+                                        imeAction = ImeAction.Done
+                                    ),
+                                    keyboardActions = KeyboardActions(
+                                        onDone = { commitCaption() }
+                                    ),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .focusRequester(captionFocusRequester)
+                                )
+                            }
+                            IconButton(
+                                onClick = {
+                                    draftCaption = captionText
+                                    isEditingCaption = false
+                                    keyboardController?.hide()
+                                },
+                                modifier = Modifier.size(32.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Close,
+                                    contentDescription = "Cancel caption edit",
+                                    tint = Color.White,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
+                        }
+                        HorizontalDivider(color = Color.White.copy(alpha = 0.7f), thickness = 1.dp)
+                    }
+                } else if (captionText.isNotBlank()) {
+                    Text(
+                        text = captionText,
+                        style = MaterialTheme.typography.bodyMedium.copy(
+                            color = Color.White,
+                            shadow = overlayTextShadow
+                        ),
+                        maxLines = 3,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 8.dp)
+                    )
                 }
             }
         }

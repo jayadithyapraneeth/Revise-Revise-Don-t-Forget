@@ -74,6 +74,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -94,6 +95,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TimePicker
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -110,6 +112,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -311,12 +315,20 @@ fun DashboardScreen(
         ) {
             item {
                 Surface(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .shadow(
+                            elevation = 14.dp,
+                            shape = RoundedCornerShape(16.dp),
+                            clip = false,
+                            ambientColor = Color.Black.copy(alpha = 0.45f),
+                            spotColor = Color.Black.copy(alpha = 0.6f)
+                        ),
                     shape = RoundedCornerShape(16.dp),
                     color = MaterialTheme.colorScheme.surface,
                     tonalElevation = 4.dp,
-                    shadowElevation = 8.dp,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
+                    shadowElevation = 0.dp,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f))
                 ) {
                     Column(
                         modifier = Modifier.padding(16.dp),
@@ -532,12 +544,20 @@ private fun HomeBottomDock(
             .padding(horizontal = 12.dp, vertical = 8.dp)
     ) {
         Surface(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .shadow(
+                    elevation = 18.dp,
+                    shape = RoundedCornerShape(16.dp),
+                    clip = false,
+                    ambientColor = Color.Black.copy(alpha = 0.5f),
+                    spotColor = Color.Black.copy(alpha = 0.65f)
+                ),
             shape = RoundedCornerShape(16.dp),
             color = MaterialTheme.colorScheme.surface,
             tonalElevation = 6.dp,
-            shadowElevation = 12.dp,
-            border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.5f))
+            shadowElevation = 0.dp,
+            border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.55f))
         ) {
             Row(
                 modifier = Modifier
@@ -553,12 +573,19 @@ private fun HomeBottomDock(
                         .weight(1f)
                         .fillMaxHeight()
                         .heightIn(min = 80.dp)
+                        .shadow(
+                            elevation = 6.dp,
+                            shape = RoundedCornerShape(12.dp),
+                            clip = false,
+                            ambientColor = Color.Black.copy(alpha = 0.35f),
+                            spotColor = Color.Black.copy(alpha = 0.5f)
+                        )
                         .semantics { contentDescription = "Browse and manage all $totalTopicsCount saved topics" },
                     shape = RoundedCornerShape(12.dp),
                     color = MaterialTheme.colorScheme.primaryContainer,
                     contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
                     tonalElevation = 2.dp,
-                    shadowElevation = 5.dp,
+                    shadowElevation = 0.dp,
                     border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.25f))
                 ) {
                     Row(
@@ -638,12 +665,19 @@ private fun CompactDigestDockButton(
         modifier = Modifier
             .fillMaxWidth()
             .height(36.dp)
+            .shadow(
+                elevation = 6.dp,
+                shape = RoundedCornerShape(10.dp),
+                clip = false,
+                ambientColor = Color.Black.copy(alpha = 0.35f),
+                spotColor = Color.Black.copy(alpha = 0.5f)
+            )
             .semantics { contentDescription = "$accessibilityLabel ($countText)" },
         shape = RoundedCornerShape(10.dp),
         color = MaterialTheme.colorScheme.secondaryContainer,
         contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
         tonalElevation = 2.dp,
-        shadowElevation = 5.dp,
+        shadowElevation = 0.dp,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.28f))
     ) {
         Row(
@@ -762,22 +796,43 @@ private fun InlineAddTopicCard(
     var content by rememberSaveable { mutableStateOf("") }
     var imagePaths by rememberSaveable(stateSaver = stringListSaver) { mutableStateOf(emptyList()) }
     var isImportingImage by remember { mutableStateOf(false) }
+    var importProgressLabel by remember { mutableStateOf("Attaching...") }
     var pendingCameraPath by rememberSaveable { mutableStateOf<String?>(null) }
     var pendingCameraUri by remember { mutableStateOf<Uri?>(null) }
     var viewerIndex by remember { mutableStateOf<Int?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
 
     val imagePicker = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.PickVisualMedia()
-    ) { uri ->
-        if (uri != null) {
+        contract = ActivityResultContracts.PickMultipleVisualMedia()
+    ) { uris ->
+        if (uris.isNotEmpty()) {
             isImportingImage = true
             error = null
             scope.launch {
-                when (val result = imageStore.importFromUri(uri)) {
-                    is ImportImageResult.Success -> imagePaths = imagePaths + result.path
-                    is ImportImageResult.Error -> error = result.reason
+                val addedPaths = mutableListOf<String>()
+                var lastError: String? = null
+                uris.forEachIndexed { idx, uri ->
+                    importProgressLabel = if (uris.size > 1) {
+                        "Attaching ${idx + 1}/${uris.size}..."
+                    } else {
+                        "Attaching..."
+                    }
+                    when (val result = imageStore.importFromUri(uri)) {
+                        is ImportImageResult.Success -> addedPaths.add(result.path)
+                        is ImportImageResult.Error -> lastError = result.reason
+                    }
                 }
+                if (addedPaths.isNotEmpty()) {
+                    imagePaths = imagePaths + addedPaths
+                }
+                if (lastError != null) {
+                    error = if (uris.size > 1) {
+                        "Attached ${addedPaths.size}/${uris.size} images. $lastError"
+                    } else {
+                        lastError
+                    }
+                }
+                importProgressLabel = "Attaching..."
                 isImportingImage = false
             }
         }
@@ -928,7 +983,7 @@ private fun InlineAddTopicCard(
                             if (isImportingImage) {
                                 CircularProgressIndicator(strokeWidth = 2.dp, modifier = Modifier.size(16.dp))
                                 Spacer(Modifier.width(6.dp))
-                                Text("Attaching...")
+                                Text(importProgressLabel)
                             } else {
                                 Icon(Icons.Default.AddPhotoAlternate, contentDescription = null, modifier = Modifier.size(18.dp))
                                 Spacer(Modifier.width(6.dp))
@@ -1309,46 +1364,53 @@ fun ReadTopicScreen(
     Scaffold(
         snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
-            TopAppBar(
-                title = {
-                    Text(
-                        text = item?.topic?.title ?: "Topic",
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
-                    }
-                },
-                actions = {
-                    if (item != null) {
-                        IconButton(onClick = {
-                            val nowPinned = onTogglePin()
-                            scope.launch {
-                                snackbarHostState.currentSnackbarData?.dismiss()
-                                snackbarHostState.showSnackbar(
-                                    message = if (nowPinned) "Pinned to home widget" else "Unpinned from home widget",
-                                    duration = SnackbarDuration.Short
+            Column {
+                TopAppBar(
+                    colors = TopAppBarDefaults.topAppBarColors(
+                        containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)
+                    ),
+                    title = {
+                        Text(
+                            text = item?.topic?.title ?: "Topic",
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    },
+                    navigationIcon = {
+                        IconButton(onClick = onBack) {
+                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                        }
+                    },
+                    actions = {
+                        if (item != null) {
+                            IconButton(onClick = {
+                                val nowPinned = onTogglePin()
+                                scope.launch {
+                                    snackbarHostState.currentSnackbarData?.dismiss()
+                                    snackbarHostState.showSnackbar(
+                                        message = if (nowPinned) "Pinned to home widget" else "Unpinned from home widget",
+                                        duration = SnackbarDuration.Short
+                                    )
+                                }
+                            }) {
+                                Icon(
+                                    imageVector = if (isPinned) Icons.Default.PushPin else Icons.Outlined.PushPin,
+                                    contentDescription = if (isPinned) "Unpin from widget" else "Pin to widget",
+                                    tint = if (isPinned) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
                                 )
                             }
-                        }) {
-                            Icon(
-                                imageVector = if (isPinned) Icons.Default.PushPin else Icons.Outlined.PushPin,
-                                contentDescription = if (isPinned) "Unpin from widget" else "Pin to widget",
-                                tint = if (isPinned) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
-                            )
-                        }
-                        IconButton(onClick = { showShareDialog = true }) {
-                            Icon(Icons.Default.Share, contentDescription = "Share topic")
-                        }
-                        IconButton(onClick = onEdit) {
-                            Icon(Icons.Default.Edit, contentDescription = "Edit topic")
+                            IconButton(onClick = { showShareDialog = true }) {
+                                Icon(Icons.Default.Share, contentDescription = "Share topic")
+                            }
+                            IconButton(onClick = onEdit) {
+                                Icon(Icons.Default.Edit, contentDescription = "Edit topic")
+                            }
                         }
                     }
-                }
-            )
+                )
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.8f))
+            }
         }
     ) { padding ->
         if (item == null) {
@@ -1366,38 +1428,81 @@ fun ReadTopicScreen(
                 .fillMaxSize()
                 .padding(padding),
             contentPadding = PaddingValues(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+            verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            // Habit-focused view: ONLY status and insertion date (no Revision Schedule or History)
+            // Habit-focused metadata strip: ONLY status pill and insertion date chip
             item {
+                val isOverdue = badge == TopicRevisionBadge.OVERDUE
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(
-                        text = "Status: ${RevisionScheduleCalculator.badgeLabel(badge)}",
-                        style = MaterialTheme.typography.labelLarge,
-                        color = if (badge == TopicRevisionBadge.OVERDUE) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
-                    )
-                    Text(
-                        text = "Added ${item.topic.createdDate.format(displayDateFmt)}",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+                    Surface(
+                        shape = RoundedCornerShape(50),
+                        color = if (isOverdue) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.primaryContainer,
+                        contentColor = if (isOverdue) MaterialTheme.colorScheme.onErrorContainer else MaterialTheme.colorScheme.onPrimaryContainer,
+                        border = BorderStroke(
+                            1.dp,
+                            if (isOverdue) MaterialTheme.colorScheme.error.copy(alpha = 0.4f)
+                            else MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)
+                        )
+                    ) {
+                        Text(
+                            text = RevisionScheduleCalculator.badgeLabel(badge),
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                        )
+                    }
+                    Surface(
+                        shape = RoundedCornerShape(50),
+                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
+                        contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f))
+                    ) {
+                        Text(
+                            text = "Added ${item.topic.createdDate.format(displayDateFmt)}",
+                            style = MaterialTheme.typography.labelMedium,
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                        )
+                    }
                 }
             }
 
-            // Topic Content card with its own dedicated Copy button (excludes AI summary)
+            // Primary reading surface: elevated Topic Content card with tinted header strip & Copy button
             item {
-                Card(modifier = Modifier.fillMaxWidth()) {
-                    Column(modifier = Modifier.padding(16.dp)) {
+                Surface(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .shadow(
+                            elevation = 8.dp,
+                            shape = RoundedCornerShape(16.dp),
+                            clip = false,
+                            ambientColor = Color.Black.copy(alpha = 0.35f),
+                            spotColor = Color.Black.copy(alpha = 0.5f)
+                        ),
+                    shape = RoundedCornerShape(16.dp),
+                    color = MaterialTheme.colorScheme.surface,
+                    tonalElevation = 2.dp,
+                    shadowElevation = 0.dp,
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.3f))
+                ) {
+                    Column(modifier = Modifier.fillMaxWidth()) {
                         Row(
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f))
+                                .padding(start = 16.dp, end = 6.dp, top = 4.dp, bottom = 4.dp),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text("Topic Content", style = MaterialTheme.typography.labelLarge)
+                            Text(
+                                text = "Topic Content",
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer
+                            )
                             IconButton(onClick = {
                                 val textOnly = "${item.topic.title.trim()}\n\n${item.topic.bulletPoints.trim()}"
                                 copyPlainText(context, item.topic.title, textOnly)
@@ -1408,42 +1513,92 @@ fun ReadTopicScreen(
                             }) {
                                 Icon(
                                     imageVector = Icons.Default.ContentCopy,
-                                    contentDescription = "Copy topic content"
+                                    contentDescription = "Copy topic content",
+                                    tint = MaterialTheme.colorScheme.onPrimaryContainer
                                 )
                             }
                         }
-                        Spacer(Modifier.height(4.dp))
-                        Text(item.topic.bulletPoints, style = MaterialTheme.typography.bodyLarge)
+                        HorizontalDivider(color = MaterialTheme.colorScheme.primary.copy(alpha = 0.18f))
+                        Text(
+                            text = item.topic.bulletPoints,
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.padding(16.dp)
+                        )
                     }
                 }
             }
 
             if (item.imagePaths.isNotEmpty()) {
                 item {
-                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text("Attached Images (tap to view, swipe to switch)", style = MaterialTheme.typography.labelLarge)
-                        TopicImageStrip(
-                            imagePaths = item.imagePaths,
-                            imageStore = imageStore,
-                            onImageClick = { viewerIndex = it }
-                        )
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(14.dp),
+                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.8f))
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(14.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = "Attached Images (${item.imagePaths.size})",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                                Text(
+                                    text = "Tap to zoom & add caption",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            TopicImageStrip(
+                                imagePaths = item.imagePaths,
+                                imageStore = imageStore,
+                                onImageClick = { viewerIndex = it }
+                            )
+                        }
                     }
                 }
             }
 
             item {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(onClick = onComplete, enabled = canComplete) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Button(
+                        onClick = onComplete,
+                        enabled = canComplete,
+                        modifier = Modifier
+                            .weight(1f)
+                            .heightIn(min = 44.dp)
+                    ) {
                         Text(if (canComplete) "Mark Revision Complete" else "Not Due Today")
                     }
                     if (isGenerating) {
-                        OutlinedButton(onClick = onCancelSummary) {
+                        FilledTonalButton(
+                            onClick = onCancelSummary,
+                            modifier = Modifier.heightIn(min = 44.dp)
+                        ) {
                             CircularProgressIndicator(strokeWidth = 2.dp, modifier = Modifier.size(16.dp))
                             Spacer(Modifier.width(6.dp))
                             Text("Cancel")
                         }
                     } else {
-                        OutlinedButton(onClick = onGenerateSummary) {
+                        FilledTonalButton(
+                            onClick = onGenerateSummary,
+                            modifier = Modifier.heightIn(min = 44.dp)
+                        ) {
+                            Icon(Icons.Default.AutoAwesome, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(6.dp))
                             Text("AI Summary")
                         }
                     }
@@ -1454,10 +1609,25 @@ fun ReadTopicScreen(
             val hasSummaryCard = !savedSummary.isNullOrBlank() || isGenerating || !summaryFeedback.isNullOrBlank()
             if (hasSummaryCard) {
                 item {
-                    Card(modifier = Modifier.fillMaxWidth()) {
+                    Surface(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .shadow(
+                                elevation = 5.dp,
+                                shape = RoundedCornerShape(16.dp),
+                                clip = false,
+                                ambientColor = Color.Black.copy(alpha = 0.25f),
+                                spotColor = Color.Black.copy(alpha = 0.4f)
+                            ),
+                        shape = RoundedCornerShape(16.dp),
+                        color = MaterialTheme.colorScheme.secondaryContainer,
+                        contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                        shadowElevation = 0.dp,
+                        border = BorderStroke(1.2.dp, MaterialTheme.colorScheme.secondary.copy(alpha = 0.45f))
+                    ) {
                         Column(
                             modifier = Modifier.padding(14.dp),
-                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
@@ -1470,11 +1640,24 @@ fun ReadTopicScreen(
                                 } else {
                                     "AI Summary$updatedLabel"
                                 }
-                                Text(
-                                    text = header,
-                                    style = MaterialTheme.typography.labelLarge,
-                                    modifier = Modifier.weight(1f)
-                                )
+                                Row(
+                                    modifier = Modifier.weight(1f),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.AutoAwesome,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(18.dp),
+                                        tint = MaterialTheme.colorScheme.onSecondaryContainer
+                                    )
+                                    Text(
+                                        text = header,
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.onSecondaryContainer
+                                    )
+                                }
                                 if (!savedSummary.isNullOrBlank()) {
                                     Row(verticalAlignment = Alignment.CenterVertically) {
                                         IconButton(onClick = {
@@ -1501,7 +1684,8 @@ fun ReadTopicScreen(
                                         }) {
                                             Icon(
                                                 imageVector = Icons.Default.ContentCopy,
-                                                contentDescription = "Copy AI summary"
+                                                contentDescription = "Copy AI summary",
+                                                tint = MaterialTheme.colorScheme.onSecondaryContainer
                                             )
                                         }
                                         TextButton(onClick = onClearSummary) {
@@ -1510,11 +1694,12 @@ fun ReadTopicScreen(
                                     }
                                 }
                             }
+                            HorizontalDivider(color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.16f))
                             if (isGenerating && savedSummary.isNullOrBlank()) {
                                 Text(
                                     "Running in the background — you can switch screens while this finishes.",
                                     style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.85f)
                                 )
                             } else if (!savedSummary.isNullOrBlank()) {
                                 Text(savedSummary, style = MaterialTheme.typography.bodyMedium)
@@ -1533,13 +1718,13 @@ fun ReadTopicScreen(
                                 Text(
                                     "Read-only summary (never edits your saved topic content).",
                                     style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.72f)
                                 )
                             } else if (!summaryFeedback.isNullOrBlank()) {
                                 Text(
                                     summaryFeedback,
                                     style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.85f)
                                 )
                             }
                         }
@@ -1685,6 +1870,7 @@ fun EditTopicScreen(
     var removedExistingPaths by rememberSaveable(item.topic.id, stateSaver = stringListSaver) { mutableStateOf(emptyList()) }
     var newlyAddedPaths by rememberSaveable(item.topic.id, stateSaver = stringListSaver) { mutableStateOf(emptyList()) }
     var isImportingImage by remember { mutableStateOf(false) }
+    var importProgressLabel by remember { mutableStateOf("Attaching...") }
     var pendingCameraPath by rememberSaveable(item.topic.id) { mutableStateOf<String?>(null) }
     var pendingCameraUri by remember { mutableStateOf<Uri?>(null) }
     var showDeleteConfirm by remember { mutableStateOf(false) }
@@ -1692,19 +1878,37 @@ fun EditTopicScreen(
     var error by remember { mutableStateOf<String?>(null) }
 
     val imagePicker = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.PickVisualMedia()
-    ) { uri ->
-        if (uri != null) {
+        contract = ActivityResultContracts.PickMultipleVisualMedia()
+    ) { uris ->
+        if (uris.isNotEmpty()) {
             isImportingImage = true
             error = null
             scope.launch {
-                when (val result = imageStore.importFromUri(uri)) {
-                    is ImportImageResult.Success -> {
-                        imagePaths = imagePaths + result.path
-                        newlyAddedPaths = newlyAddedPaths + result.path
+                val addedPaths = mutableListOf<String>()
+                var lastError: String? = null
+                uris.forEachIndexed { idx, uri ->
+                    importProgressLabel = if (uris.size > 1) {
+                        "Attaching ${idx + 1}/${uris.size}..."
+                    } else {
+                        "Attaching..."
                     }
-                    is ImportImageResult.Error -> error = result.reason
+                    when (val result = imageStore.importFromUri(uri)) {
+                        is ImportImageResult.Success -> addedPaths.add(result.path)
+                        is ImportImageResult.Error -> lastError = result.reason
+                    }
                 }
+                if (addedPaths.isNotEmpty()) {
+                    imagePaths = imagePaths + addedPaths
+                    newlyAddedPaths = newlyAddedPaths + addedPaths
+                }
+                if (lastError != null) {
+                    error = if (uris.size > 1) {
+                        "Attached ${addedPaths.size}/${uris.size} images. $lastError"
+                    } else {
+                        lastError
+                    }
+                }
+                importProgressLabel = "Attaching..."
                 isImportingImage = false
             }
         }
@@ -1815,7 +2019,7 @@ fun EditTopicScreen(
                     if (isImportingImage) {
                         CircularProgressIndicator(strokeWidth = 2.dp, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(6.dp))
-                        Text("Attaching...")
+                        Text(importProgressLabel)
                     } else {
                         Icon(Icons.Default.AddPhotoAlternate, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(6.dp))

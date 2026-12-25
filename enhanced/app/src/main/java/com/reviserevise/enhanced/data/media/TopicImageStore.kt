@@ -206,7 +206,40 @@ class TopicImageStore(private val context: Context) {
         }
     }
 
+    fun getCaption(filePath: String): String {
+        val key = captionKeyFor(filePath) ?: return ""
+        return captionPrefs.getString(key, "").orEmpty()
+    }
+
+    fun saveCaption(filePath: String, rawCaption: String): String {
+        val key = captionKeyFor(filePath) ?: return ""
+        val normalized = normalizeCaption(rawCaption)
+        val editor = captionPrefs.edit()
+        if (normalized.isEmpty()) {
+            editor.remove(key)
+        } else {
+            editor.putString(key, normalized)
+        }
+        editor.apply()
+        return normalized
+    }
+
+    fun removeCaptions(paths: Collection<String>) {
+        if (paths.isEmpty()) return
+        val editor = captionPrefs.edit()
+        var changed = false
+        for (path in paths) {
+            val key = captionKeyFor(path) ?: continue
+            if (captionPrefs.contains(key)) {
+                editor.remove(key)
+                changed = true
+            }
+        }
+        if (changed) editor.apply()
+    }
+
     suspend fun deleteFiles(paths: Collection<String>) = withContext(Dispatchers.IO) {
+        removeCaptions(paths)
         for (path in paths) {
             safeImageFile(path)?.let { file ->
                 if (file.exists()) file.delete()
@@ -289,13 +322,30 @@ class TopicImageStore(private val context: Context) {
         return Bitmap.createBitmap(bitmap, 0, 0, bitmap.width, bitmap.height, matrix, true)
     }
 
+    private val captionPrefs by lazy {
+        context.getSharedPreferences(CAPTION_PREFS_NAME, Context.MODE_PRIVATE)
+    }
+
+    private fun captionKeyFor(filePath: String): String? = safeImageFile(filePath)?.name
+
     companion object {
         private const val TAG = "TopicImageStore"
         const val IMAGES_DIR_NAME = "topic_images"
         const val CAMERA_CAPTURE_DIR_NAME = "camera_captures"
+        private const val CAPTION_PREFS_NAME = "topic_image_captions"
+        const val MAX_CAPTION_LENGTH = 200
         private const val MAX_EDGE_PX = 1600
         private const val JPEG_QUALITY = 82
         private const val TEMP_STALE_MS = 60L * 60L * 1000L // 1 hour
+
+        fun normalizeCaption(raw: String): String {
+            return raw
+                .replace('\r', ' ')
+                .replace('\n', ' ')
+                .replace(Regex("""\s+"""), " ")
+                .trim()
+                .take(MAX_CAPTION_LENGTH)
+        }
 
         internal fun calculateInSampleSize(width: Int, height: Int, maxEdgePx: Int): Int {
             var sampleSize = 1
