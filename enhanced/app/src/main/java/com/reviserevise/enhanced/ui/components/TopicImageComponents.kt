@@ -1,6 +1,10 @@
 package com.reviserevise.enhanced.ui.components
 
+import android.app.Activity
+import android.content.ContextWrapper
 import android.graphics.Bitmap
+import android.view.ViewTreeObserver
+import android.view.WindowManager
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -11,16 +15,17 @@ import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.pager.HorizontalPager
@@ -43,9 +48,12 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -65,7 +73,9 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChanged
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -75,6 +85,9 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.window.DialogWindowProvider
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import com.reviserevise.enhanced.data.media.TopicImageStore
 import kotlinx.coroutines.delay
 import kotlin.math.abs
@@ -171,11 +184,78 @@ fun FullScreenImageViewerDialog(
             decorFitsSystemWindows = false
         )
     ) {
-        Box(
+        val dialogView = LocalView.current
+        val density = LocalDensity.current
+        val dialogWindow = (dialogView.parent as? DialogWindowProvider)?.window
+        @Suppress("DEPRECATION")
+        SideEffect {
+            dialogWindow?.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
+        }
+
+        // Compose Dialog windows can report 0 system-bar insets on some OEM skins;
+        // read real insets from both the Dialog and host Activity decorView as a rock-solid fallback.
+        val activityDecorView = remember(dialogView) {
+            var ctx = dialogView.context
+            var foundActivity: Activity? = null
+            while (ctx is ContextWrapper) {
+                if (ctx is Activity) {
+                    foundActivity = ctx
+                    break
+                }
+                ctx = ctx.baseContext
+            }
+            foundActivity?.window?.decorView
+        }
+
+        var fallbackStatusTopPx by remember { mutableIntStateOf(0) }
+        var fallbackNavBottomPx by remember { mutableIntStateOf(0) }
+        var fallbackImeBottomPx by remember { mutableIntStateOf(0) }
+
+        DisposableEffect(dialogView, activityDecorView) {
+            val updateInsets = {
+                val activityInsets = activityDecorView?.let { ViewCompat.getRootWindowInsets(it) }
+                val dialogInsets = ViewCompat.getRootWindowInsets(dialogView)
+                fallbackStatusTopPx = maxOf(
+                    activityInsets?.getInsets(WindowInsetsCompat.Type.statusBars())?.top ?: 0,
+                    dialogInsets?.getInsets(WindowInsetsCompat.Type.statusBars())?.top ?: 0
+                )
+                fallbackNavBottomPx = maxOf(
+                    activityInsets?.getInsets(WindowInsetsCompat.Type.navigationBars())?.bottom ?: 0,
+                    dialogInsets?.getInsets(WindowInsetsCompat.Type.navigationBars())?.bottom ?: 0
+                )
+                fallbackImeBottomPx = maxOf(
+                    activityInsets?.getInsets(WindowInsetsCompat.Type.ime())?.bottom ?: 0,
+                    dialogInsets?.getInsets(WindowInsetsCompat.Type.ime())?.bottom ?: 0
+                )
+            }
+            updateInsets()
+            val listener = ViewTreeObserver.OnGlobalLayoutListener { updateInsets() }
+            activityDecorView?.viewTreeObserver?.addOnGlobalLayoutListener(listener)
+            dialogView.viewTreeObserver.addOnGlobalLayoutListener(listener)
+            onDispose {
+                activityDecorView?.viewTreeObserver?.takeIf { it.isAlive }?.removeOnGlobalLayoutListener(listener)
+                dialogView.viewTreeObserver.takeIf { it.isAlive }?.removeOnGlobalLayoutListener(listener)
+            }
+        }
+
+        val statusTopDp = with(density) {
+            maxOf(WindowInsets.statusBars.getTop(density), fallbackStatusTopPx).toDp()
+        }
+        val navBottomDp = with(density) {
+            maxOf(WindowInsets.navigationBars.getBottom(density), fallbackNavBottomPx).toDp()
+        }
+        val imeBottomDp = with(density) {
+            maxOf(WindowInsets.ime.getBottom(density), fallbackImeBottomPx).toDp()
+        }
+
+        BoxWithConstraints(
             modifier = Modifier
                 .fillMaxSize()
                 .background(Color.Black)
         ) {
+            val usableHeight = (maxHeight - statusTopDp - navBottomDp).coerceAtLeast(240.dp)
+            // Reserve at least 1/4th+ of the usable screen height (excluding status & nav bars)
+            val maxCaptionHeight = (usableHeight * 0.28f).coerceAtLeast(160.dp)
             HorizontalPager(
                 state = pagerState,
                 modifier = Modifier.fillMaxSize()
@@ -324,8 +404,7 @@ fun FullScreenImageViewerDialog(
                     .fillMaxWidth()
                     .align(Alignment.TopCenter)
                     .background(Color.Black.copy(alpha = 0.45f))
-                    .statusBarsPadding()
-                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                    .padding(top = statusTopDp, start = 12.dp, end = 8.dp, bottom = 6.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
@@ -360,7 +439,8 @@ fun FullScreenImageViewerDialog(
                 }
             }
 
-            // Bottom caption overlay: full text visible (never truncated), transparent background
+            // Bottom caption overlay: elevated strictly above navigation panel / keyboard,
+            // expands up to ~28% of usable screen height with full text visible & scrollable.
             if (isEditingCaption) {
                 Row(
                     modifier = Modifier
@@ -368,12 +448,15 @@ fun FullScreenImageViewerDialog(
                         .align(Alignment.BottomCenter)
                         .background(
                             Brush.verticalGradient(
-                                colors = listOf(Color.Transparent, Color.Black.copy(alpha = 0.48f))
+                                colors = listOf(Color.Transparent, Color.Black.copy(alpha = 0.5f))
                             )
                         )
-                        .navigationBarsPadding()
-                        .imePadding()
-                        .padding(start = 12.dp, end = 8.dp, top = 8.dp, bottom = 10.dp),
+                        .padding(
+                            start = 12.dp,
+                            end = 8.dp,
+                            top = 10.dp,
+                            bottom = maxOf(navBottomDp, imeBottomDp) + 12.dp
+                        ),
                     verticalAlignment = Alignment.Bottom
                 ) {
                     TextField(
@@ -402,7 +485,8 @@ fun FullScreenImageViewerDialog(
                                 style = MaterialTheme.typography.bodyMedium
                             )
                         },
-                        maxLines = 4,
+                        singleLine = false,
+                        maxLines = Int.MAX_VALUE,
                         textStyle = MaterialTheme.typography.bodyMedium.copy(color = Color.White),
                         colors = TextFieldDefaults.colors(
                             focusedContainerColor = Color.Transparent,
@@ -424,6 +508,7 @@ fun FullScreenImageViewerDialog(
                         ),
                         modifier = Modifier
                             .weight(1f)
+                            .heightIn(max = maxCaptionHeight)
                             .focusRequester(captionFocusRequester)
                     )
                     IconButton(
@@ -448,13 +533,18 @@ fun FullScreenImageViewerDialog(
                     modifier = Modifier
                         .fillMaxWidth()
                         .align(Alignment.BottomCenter)
-                        .navigationBarsPadding()
-                        .padding(horizontal = 16.dp, vertical = 14.dp)
-                        .heightIn(max = 200.dp)
+                        .padding(
+                            start = 16.dp,
+                            end = 16.dp,
+                            top = 8.dp,
+                            bottom = navBottomDp + 16.dp
+                        )
+                        .heightIn(max = maxCaptionHeight)
                         .verticalScroll(rememberScrollState())
                 ) {
                     Text(
                         text = captionText,
+                        softWrap = true,
                         style = MaterialTheme.typography.bodyMedium.copy(
                             color = Color.White,
                             shadow = overlayTextShadow

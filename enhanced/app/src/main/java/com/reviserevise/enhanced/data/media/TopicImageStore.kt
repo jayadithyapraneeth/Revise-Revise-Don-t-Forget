@@ -333,7 +333,7 @@ class TopicImageStore(private val context: Context) {
         const val IMAGES_DIR_NAME = "topic_images"
         const val CAMERA_CAPTURE_DIR_NAME = "camera_captures"
         private const val CAPTION_PREFS_NAME = "topic_image_captions"
-        const val MAX_CAPTION_LENGTH = 200
+        const val MAX_CAPTION_LENGTH = 1000
         private const val MAX_EDGE_PX = 1600
         private const val JPEG_QUALITY = 82
         private const val TEMP_STALE_MS = 60L * 60L * 1000L // 1 hour
